@@ -3,6 +3,7 @@
 //
 //   node server.js                 → http://localhost:8765/tv  (TV)   ·  http://localhost:8765/  (phones)
 //   MOCK=1 node server.js          → built-in sample questions instead of Open Trivia DB
+//   /api/song/<deezer id>          → fresh 30 s preview for the 'Raad het nummer' rounds
 //   PUBLIC_URL=https://quizavond.sep.dev → URL shown on the TV / in the QR code (default: the TV page's own origin)
 'use strict';
 const http = require('http');
@@ -35,10 +36,18 @@ const server = http.createServer(async (req, res) => {
       const body = process.env.MOCK ? JSON.stringify(mock(file, url.searchParams)) : await otdb(file, url.search);
       return send(res, 200, 'application/json', body, { 'Cache-Control': 'no-store' });
     }
+    const dz = p.match(/^\/api\/song\/(\d{1,12})$/);
+    if (dz) {
+      const song = await deezerTrack(dz[1]);
+      if (!song) return send(res, 404, 'application/json', '{}');
+      return send(res, 200, 'application/json', JSON.stringify(song), { 'Cache-Control': 'no-store' });
+    }
     if (p === '/tv' || p === '/tv/') return file(res, 'tv.html');
     if (p === '/' || /^\/[A-Za-z]{4}\/?$/.test(p)) return file(res, 'index.html'); // /ABCD → phone page for room ABCD
-    const bank = p.match(/^\/vragen\/([a-z]+)\.json$/); // Dutch question bank: one file per category
-    if (bank) return file(res, path.join('vragen', bank[1] + '.json'));
+    const bank = p.match(/^\/vragen\/([a-z-]+)\.json$/); // Dutch question bank: one file per category
+    if (bank) return file(res, path.join('vragen', bank[1].replace(/[^a-z-]/g, '') + '.json'));
+    const img = p.match(/^\/(logos|vlaggen)\/([a-z0-9-]+)\.png$/); // self-hosted logo and flag images
+    if (img) return file(res, path.join(img[1], img[2] + '.png'));
     const name = decodeURIComponent(p).replace(/^\/+/, '');
     if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return send(res, 404, 'text/plain', 'Not found');
     return file(res, name);
@@ -73,6 +82,19 @@ function otdb(file, search) {
   const result = otdbChain.then(run, run);
   otdbChain = result.catch(() => {});
   return result;
+}
+
+// Fresh 30-second preview URL for a Deezer track (their preview links expire, so they're looked up per game).
+const songCache = new Map(); // id -> { at, song }
+async function deezerTrack(id) {
+  const hit = songCache.get(id);
+  if (hit && Date.now() - hit.at < 20 * 60 * 1000) return hit.song;
+  const r = await fetch(`https://api.deezer.com/track/${id}`, { headers: { 'User-Agent': 'Quizavond/1.0' }, signal: AbortSignal.timeout(8000) });
+  const t = await r.json();
+  const song = t && t.preview ? { preview: t.preview, cover: t.album && t.album.cover_medium } : null;
+  if (songCache.size > 2000) songCache.clear();
+  songCache.set(id, { at: Date.now(), song });
+  return song;
 }
 
 /* ---------------- Rooms & relay ---------------- */

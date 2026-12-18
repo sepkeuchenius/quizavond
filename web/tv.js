@@ -32,7 +32,10 @@ const NL_CATS = [
   ['', 'Alles door elkaar'], ['nederland', 'Nederland'], ['geschiedenis', 'Geschiedenis'], ['aardrijkskunde', 'Aardrijkskunde'],
   ['sport', 'Sport'], ['muziek', 'Muziek'], ['filmtv', 'Film & tv'], ['wetenschap', 'Wetenschap'], ['natuur', 'Dieren & natuur'],
   ['eten', 'Eten & drinken'], ['taal', 'Taal & boeken'],
+  ['@media', 'Beeld & geluid (mix)'], ['nummers-nl', 'Raad het nummer: NL'], ['nummers-hits', 'Raad het nummer: hits'],
+  ['albums', 'Raad de albumhoes'], ['logos', 'Raad het logo'], ['vlaggen', 'Raad het land'],
 ];
+const MEDIA_SLUGS = ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen'];
 const TIMES = [10, 15, 20, 30];
 const INTRO_MS = 3500;
 
@@ -280,6 +283,7 @@ function renderJoinInfo() {
 
 function toLobby() {
   clearTimers();
+  stopClip();
   S.phase = 'lobby';
   S.questions = []; S.qi = -1;
   for (const [token, p] of S.players) {
@@ -317,10 +321,11 @@ function qid(slug, text) {
 // Picks unplayed questions (remembered across games on this TV), easiest first so a quiz builds up.
 async function nlQuestions() {
   const st = S.settings, amount = COUNTS[st.count];
-  const cats = st.ncat ? [NL_CATS[st.ncat]] : NL_CATS.slice(1);
-  const files = await Promise.all(cats.map(([slug]) => bankFile(slug)));
+  const chosen = NL_CATS[st.ncat] || NL_CATS[0];
+  const slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] ? [chosen[0]] : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@');
+  const files = await Promise.all(slugs.map((slug) => bankFile(slug)));
   const all = [];
-  files.forEach((f, i) => f.items.forEach((r) => all.push({ slug: cats[i][0], cat: f.name, r, id: qid(cats[i][0], r[1]) })));
+  files.forEach((f, i) => f.items.forEach((r) => all.push({ slug: slugs[i], file: f, r, id: qid(slugs[i], String(r[1]) + r[2]) })));
   const level = { easy: 1, medium: 2, hard: 3 }[DIFFS[st.diff][0]];
   let pool = level ? all.filter((x) => x.r[0] === level) : all;
   let fellBack = false;
@@ -333,29 +338,150 @@ async function nlQuestions() {
   if (fellBack) {
     // Not enough at the chosen level: all of those first, then the nearest level.
     pick = shuffle(fresh.slice()).sort((x, y) => Math.abs(x.r[0] - level) - Math.abs(y.r[0] - level)).slice(0, amount);
-  } else if (st.ncat) pick = shuffle(fresh.slice()).slice(0, amount);
+  } else if (slugs.length === 1) pick = shuffle(fresh.slice()).slice(0, amount);
   else {
     // Mixed: spread over the categories instead of letting one dominate.
     const by = {};
     shuffle(fresh.slice()).forEach((x) => (by[x.slug] = by[x.slug] || []).push(x));
     const order = shuffle(Object.keys(by));
     pick = [];
-    for (let round = 0; pick.length < amount && order.some((k) => by[k].length); round++)
+    while (pick.length < amount && order.some((k) => by[k].length))
       for (const k of order) if (pick.length < amount && by[k].length) pick.push(by[k].shift());
   }
+  // Songs need a fresh preview link; swap any that fail for another unplayed question.
+  const spare = shuffle(fresh.filter((x) => !pick.includes(x)));
+  pick = await Promise.all(pick.map(async (x) => {
+    for (let cand = x, tries = 0; cand && tries < 4; tries++) {
+      if (cand.file.type !== 'song') return cand;
+      try {
+        const r = await fetch(`/api/song/${cand.r[1]}`, { cache: 'no-store' });
+        const j = r.ok ? await r.json() : null;
+        if (j && j.preview) { cand.song = j; return cand; }
+      } catch {}
+      const i = spare.findIndex((y) => y.slug === x.slug); // same round type if possible
+      cand = i >= 0 ? spare.splice(i, 1)[0] : spare.find((y) => y.file.type !== 'song');
+      if (cand && cand.file.type !== 'song') { spare.splice(spare.indexOf(cand), 1); return cand; }
+    }
+    return null;
+  }));
+  pick = pick.filter(Boolean);
+  if (!pick.length) throw new Error('Geen vragen kunnen laden. Controleer de internetverbinding.');
   pick.sort((a, b) => a.r[0] - b.r[0]);
   pick.forEach((x) => seen.add(x.id));
   try { localStorage.setItem('qa_seen', JSON.stringify([...seen].slice(-3000))); } catch {}
-  return {
-    fellBack,
-    list: pick.map(({ cat, r }) => {
-      const [lvl, question, correct, ...wrong] = r;
-      let answers = shuffle([correct, ...wrong]);
-      if (answers.length === 2 && answers.some((x) => /^ja\b/i.test(x)) && answers.some((x) => /^nee\b/i.test(x)))
-        answers.sort((x) => (/^ja\b/i.test(x) ? -1 : 1)); // yes/no: always Ja first
-      return { question, answers, correctIdx: answers.indexOf(correct), kind: 'multiple', cat, diff: DIFF_NL[['', 'easy', 'medium', 'hard'][lvl]] || '' };
-    }),
+  return { fellBack, list: pick.map(makeQuestion) };
+}
+
+// Three wrong options drawn from the same file (and the same group, for logos).
+function distractors(x, label, sameGroup) {
+  const mine = label(x.r);
+  const pool = shuffle(x.file.items.filter((r) => (!sameGroup || r[3] === x.r[3]) && label(r) !== mine))
+    .sort((a, b) => Math.abs(a[0] - x.r[0]) - Math.abs(b[0] - x.r[0])); // similar difficulty first
+  return [...new Set(pool.map(label))].slice(0, 3);
+}
+function makeQuestion(x) {
+  const { r, file } = x;
+  const lvl = r[0];
+  const base = { kind: 'multiple', cat: file.name, diff: DIFF_NL[['', 'easy', 'medium', 'hard'][lvl]] || '' };
+  const build = (question, correct, wrong, extra = {}) => {
+    const answers = shuffle([correct, ...wrong]);
+    return Object.assign(base, { question, answers, correctIdx: answers.indexOf(correct) }, extra);
   };
+  switch (file.type) {
+    case 'flag': {
+      const label = (q) => q[2];
+      return build('Van welk land is deze vlag?', r[2], distractors(x, label), { media: { kind: 'flag', src: `/vlaggen/${r[1]}.png` } });
+    }
+    case 'logo': {
+      const label = (q) => q[2];
+      return build('Welk merk is dit?', r[2], distractors(x, label, true), { media: { kind: 'logo', src: r[1] } });
+    }
+    case 'album': {
+      const label = (q) => q[3];
+      return build('Van wie is dit album?', r[3], distractors(x, label), { media: { kind: 'album', src: r[1] }, after: `${r[2]} – ${r[3]}` });
+    }
+    case 'song': {
+      const label = (q) => `${q[2]} – ${q[3]}`;
+      return build('Welk nummer hoor je?', label(r), distractors(x, label),
+        { media: { kind: 'song', src: x.song.preview, cover: x.song.cover }, after: `🎵 ${label(r)}` });
+    }
+    default: {
+      const [, question, correct, ...wrong] = r;
+      const q = build(question, correct, wrong);
+      if (q.answers.length === 2 && q.answers.some((a) => /^ja\b/i.test(a)) && q.answers.some((a) => /^nee\b/i.test(a))) {
+        q.answers.sort((a) => (/^ja\b/i.test(a) ? -1 : 1)); // yes/no: always Ja first
+        q.correctIdx = q.answers.indexOf(correct);
+      }
+      return q;
+    }
+  }
+}
+
+/* ---------- Pictures and song clips on the question screen ---------- */
+let clip = null;
+function stopClip(fadeMs = 0) {
+  const a = clip; clip = null;
+  if (!a) return;
+  if (!fadeMs) { a.pause(); a.src = ''; return; }
+  const v0 = a.volume, t0 = performance.now();
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t0) / fadeMs);
+    a.volume = v0 * (1 - k);
+    if (k < 1) requestAnimationFrame(step); else { a.pause(); a.src = ''; }
+  };
+  step();
+}
+function setupMedia(q) {
+  const box = $('#qMedia');
+  stopClip();
+  box.className = 'qmedia';
+  box.innerHTML = '';
+  $('#question').classList.toggle('has-media', !!q.media);
+  if (!q.media) return;
+  const m = q.media;
+  box.classList.add('m-' + m.kind);
+  if (m.kind === 'song') {
+    box.innerHTML = '<div class="vinyl"><i></i></div><div class="eq"><b></b><b></b><b></b><b></b><b></b></div>';
+    clip = new Audio(m.src);
+    clip.preload = 'auto';
+    clip.load();
+    return;
+  }
+  const img = new Image();
+  img.src = m.src;
+  img.alt = '';
+  if (m.kind === 'logo') {
+    // Start zoomed in on a random spot, zoom out while the timer runs.
+    img.style.transformOrigin = `${20 + Math.random() * 60}% ${25 + Math.random() * 50}%`;
+    img.style.transform = 'scale(4)';
+  }
+  box.appendChild(img);
+}
+function startMedia(q) {
+  if (!q.media) return;
+  const box = $('#qMedia'), img = box.querySelector('img'), dur = Math.round(S.limitMs * 0.85);
+  if (q.media.kind === 'song' && clip) {
+    box.classList.add('playing');
+    clip.currentTime = 0;
+    clip.play().catch(() => {});
+  } else if (q.media.kind === 'logo' && img) {
+    img.style.transition = `transform ${dur}ms cubic-bezier(.3,0,.4,1)`;
+    requestAnimationFrame(() => (img.style.transform = 'scale(1)'));
+  } else if (q.media.kind === 'album' && img) {
+    img.style.transition = `filter ${dur}ms linear`;
+    requestAnimationFrame(() => box.classList.add('sharp'));
+  }
+}
+function revealMedia(q) {
+  if (!q.media) return;
+  const box = $('#qMedia'), img = box.querySelector('img');
+  if (img) { img.style.transition = 'transform .6s ease, filter .6s ease'; img.style.transform = 'scale(1)'; box.classList.add('sharp'); }
+  if (q.media.kind === 'song') {
+    box.classList.remove('playing');
+    if (q.media.cover) box.innerHTML = `<img src="${esc(q.media.cover)}" alt="">`;
+    stopClip(4000);
+  }
+  if (q.after) $('#qText').textContent = q.after;
 }
 
 /* ---------- Questions from Open Trivia DB ---------- */
@@ -488,8 +614,9 @@ function nextQuestion() {
     `<div class="ans a${i}" data-i="${i}">${SHAPES[i]}<span class="txt">${esc(a)}</span><span class="count">0</span></div>`).join('');
   $('#answeredNum').textContent = '0';
   setTimer(S.limitMs);
+  setupMedia(q);
   show('question');
-  Music.play('question'); Music.hurry(false);
+  if (q.media && q.media.kind === 'song') Music.stop(); else { Music.play('question'); Music.hurry(false); }
   sendAll({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
   S.advanceTimer = setTimeout(openAnswers, INTRO_MS);
 }
@@ -499,14 +626,17 @@ function openAnswers() {
   $('#question').classList.remove('intro');
   S.qStart = performance.now();
   S.expected = new Set(connectedPlayers().map((p) => p.token)); // who we wait for this round
-  sfx.go();
+  const q = S.questions[S.qi];
+  const isSong = q.media && q.media.kind === 'song';
+  if (!isSong) sfx.go();
+  startMedia(q);
   sendAll(questionPayload());
   let lastSec = -1;
   S.tick = setInterval(() => {
     const left = Math.max(0, S.limitMs - (performance.now() - S.qStart));
     setTimer(left);
     const sec = Math.ceil(left / 1000);
-    if (sec !== lastSec && sec <= 5 && sec > 0) { sfx.tick(); Music.hurry(true); }
+    if (sec !== lastSec && sec <= 5 && sec > 0 && !isSong) { sfx.tick(); Music.hurry(true); }
     lastSec = sec;
     if (left <= 0) reveal();
   }, 100);
@@ -566,6 +696,7 @@ function reveal() {
   });
   setTimer(0);
   Music.stop(0.25);
+  revealMedia(q);
   sfx.reveal();
   sendAll((p) => resultPayload(p));
   S.advanceTimer = setTimeout(showScores, 5000);
@@ -586,6 +717,7 @@ function resultPayload(p) {
 
 function showScores() {
   clearTimers();
+  stopClip(400);
   if (S.qi >= S.questions.length - 1) return showFinal();
   S.phase = 'scores';
   const top = ranking().slice(0, 5);
@@ -605,6 +737,7 @@ function finalPayload(p) { return { type: 'final', rank: rankOf(p), score: p.sco
 
 function showFinal() {
   clearTimers();
+  stopClip(400);
   S.phase = 'final';
   const r = ranking();
   const order = [[1, r[1]], [0, r[0]], [2, r[2]]]; // 2nd, 1st, 3rd
