@@ -95,6 +95,7 @@ const sfx = {
   tick: () => beep(1200, 0.05, 'square', 0.05),
   go: () => { beep(523, 0.1); beep(784, 0.18, 'sine', 0.15, 0.1); },
   reveal: () => { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, 'triangle', 0.14, i * 0.09)); },
+  chat: () => { beep(880, 0.05, 'sine', 0.05); beep(1320, 0.07, 'sine', 0.04, 0.05); },
   win: () => { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => beep(f, 0.25, 'triangle', 0.15, i * 0.14)); },
 };
 
@@ -137,6 +138,40 @@ function onPlayerMsg(conn, d) {
   const p = S.players.get(S.conns.get(conn));
   if (!p) return;
   if (d.type === 'answer') onAnswer(p, d);
+  else if (d.type === 'chat') onChat(p, d);
+}
+
+/* ---------- Chat: messages pop up from the bottom and drift away ---------- */
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\s])+$/u;
+function onChat(p, d) {
+  const now = Date.now();
+  p.chatT = (p.chatT || []).filter((t) => now - t < 10000);
+  if (p.chatT.length >= 5) return; // max 5 messages per 10 s per player
+  const text = String(d.text || '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!text) return;
+  p.chatT.push(now);
+  floatMsg(p, text);
+}
+function floatMsg(p, text) {
+  const layer = $('#chat');
+  while (layer.children.length >= 14) layer.firstChild.remove();
+  const emo = EMOJI_ONLY.test(text) && [...text].length <= 8;
+  const el = document.createElement('div');
+  el.className = 'bubble' + (emo ? ' emo' : '');
+  if (emo) el.textContent = text;
+  else {
+    el.innerHTML = '<span class="av"></span><span class="body"><b></b><span class="txt"></span></span>';
+    el.querySelector('.av').textContent = p.avatar;
+    el.querySelector('b').textContent = p.name;
+    el.querySelector('.txt').textContent = text;
+  }
+  el.style.left = (emo ? 4 + Math.random() * 86 : 3 + Math.random() * 58) + '%';
+  el.style.setProperty('--sway', (Math.random() * 160 - 80).toFixed(0) + 'px');
+  el.style.setProperty('--tilt', (Math.random() * 8 - 4).toFixed(1) + 'deg');
+  el.style.setProperty('--dur', (emo ? 4.5 + Math.random() : 6.5 + Math.random()).toFixed(2) + 's');
+  el.addEventListener('animationend', () => el.remove());
+  layer.appendChild(el);
+  sfx.chat();
 }
 
 function onJoin(conn, d) {

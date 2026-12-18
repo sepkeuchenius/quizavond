@@ -33,6 +33,7 @@ $('#code').addEventListener('input', (e) => { e.target.value = e.target.value.to
 
 function show(id) {
   document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('on', el.id === id));
+  updateChat();
 }
 function setMe(name, avatar) {
   document.querySelectorAll('.me .nm').forEach((e) => (e.textContent = name));
@@ -125,7 +126,7 @@ function handle(m) {
       $('#waitSub').textContent = 'Lees de vraag op de tv…';
       show('wait');
       break;
-    case 'question': return showQuestion(m);
+    case 'question': closeChat(); return showQuestion(m);
     case 'locked': cancelAnimationFrame(barRaf); show('locked'); break;
     case 'result': return showResult(m);
     case 'final': return showFinal(m);
@@ -185,5 +186,48 @@ function showFinal(m) {
   buzz(m.rank === 1 ? [60, 80, 60, 80, 200] : 80);
   show('final');
 }
+
+/* ---------- Chat: short messages that float across the TV ---------- */
+let lastChat = 0, noteT;
+function chatAllowed() {
+  return joined && !$('#join').classList.contains('on') && !$('#question').classList.contains('on');
+}
+function updateChat() {
+  const ok = chatAllowed();
+  if (!ok) closeChat();
+  $('#chatBtn').classList.toggle('on', ok && !$('#chatSheet').classList.contains('on'));
+}
+function openChat() {
+  $('#chatSheet').classList.add('on');
+  $('#chatBtn').classList.remove('on');
+  $('#chatNote').textContent = '';
+  setTimeout(() => $('#chatInput').focus(), 60);
+}
+function closeChat() {
+  const sheet = $('#chatSheet');
+  if (!sheet.classList.contains('on')) return;
+  sheet.classList.remove('on');
+  $('#chatInput').blur();
+  if (chatAllowed()) $('#chatBtn').classList.add('on');
+}
+function note(t) { $('#chatNote').textContent = t; clearTimeout(noteT); noteT = setTimeout(() => ($('#chatNote').textContent = ''), 1800); }
+function sendChat(text) {
+  text = String(text).replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!text) return false;
+  if (Date.now() - lastChat < 1200) { note('Even rustig aan…'); return false; }
+  if (!ws || ws.readyState !== 1) { note('Geen verbinding'); return false; }
+  send({ type: 'chat', text });
+  lastChat = Date.now();
+  buzz(15);
+  note('Staat op de tv ✓');
+  return true;
+}
+$('#chatBtn').addEventListener('click', openChat);
+$('#chatClose').addEventListener('click', closeChat);
+$('#chatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (sendChat($('#chatInput').value)) $('#chatInput').value = '';
+});
+$('#quick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendChat(b.textContent); });
 
 connect();

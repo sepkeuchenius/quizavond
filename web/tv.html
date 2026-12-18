@@ -121,6 +121,8 @@
   .p3 .block { height: 210px; background: linear-gradient(#f0a46a, #b8642b); color: #4d2408; }
   .rest { text-align: center; font-size: 30px; color: var(--muted); margin-top: 24px; }
   .footer-hint { position: absolute; right: 90px; bottom: 40px; font-size: 28px; color: var(--muted); }
+  .credit { margin-top: auto; font-size: 24px; color: var(--muted); letter-spacing: .5px; }
+  .credit b { color: var(--ink); font-weight: 800; }
   .footer-hint b { color: var(--ink); background: var(--panel); padding: 4px 16px; border-radius: 10px; }
 
   #toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); background: #fff; color: #1b1240; font-size: 32px; font-weight: 800;
@@ -128,6 +130,24 @@
   #toast.on { opacity: 1; }
   .confetti { position: absolute; top: -40px; width: 18px; height: 28px; border-radius: 4px; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(1200px) rotate(720deg); } }
+
+  /* Chat messages from phones */
+  #chat { position: absolute; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+  .bubble { position: absolute; bottom: -140px; display: flex; align-items: center; gap: 18px; max-width: 760px;
+            padding: 16px 32px 16px 20px; border-radius: 44px; background: rgba(255,255,255,.96); color: #1b1240;
+            box-shadow: 0 14px 44px rgba(0,0,0,.4); font-size: 40px; font-weight: 800;
+            animation: chatFloat var(--dur, 7s) cubic-bezier(.25,.8,.45,1) forwards; will-change: transform, opacity; }
+  .bubble .av { font-size: 60px; line-height: 1; }
+  .bubble b { display: block; font-size: 24px; font-weight: 900; color: #6b4fd8; }
+  .bubble .txt { display: block; line-height: 1.15; overflow-wrap: anywhere; }
+  .bubble.emo { background: none; box-shadow: none; padding: 0; font-size: 120px; filter: drop-shadow(0 10px 20px rgba(0,0,0,.4)); }
+  @keyframes chatFloat {
+    0%   { transform: translate(0, 0) scale(.3) rotate(0); opacity: 0; }
+    7%   { transform: translate(0, -300px) scale(1.08) rotate(var(--tilt)); opacity: 1; }
+    12%  { transform: translate(0, -330px) scale(1) rotate(var(--tilt)); opacity: 1; }
+    65%  { opacity: 1; }
+    100% { transform: translate(var(--sway), -1150px) scale(.92) rotate(calc(var(--tilt) * -1)); opacity: 0; }
+  }
 </style>
 </head>
 <body>
@@ -142,6 +162,7 @@
         <div class="or">of ga naar <b id="joinUrl">…</b> met code</div>
         <div class="code" id="roomCode">····</div>
       </div>
+      <div class="credit">Aangeboden door <b>Dutch Adventures</b></div>
     </div>
     <div class="lobby-right">
       <div class="settings" id="settings"></div>
@@ -190,6 +211,7 @@
     <div class="footer-hint"><b>OK</b> nieuw spel</div>
   </section>
 
+  <div id="chat"></div>
   <div id="toast"></div>
 </div>
 <script src="qrcode.js"></script>
