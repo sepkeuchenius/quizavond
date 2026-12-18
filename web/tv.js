@@ -459,17 +459,17 @@ function setupMedia(q) {
 }
 function startMedia(q) {
   if (!q.media) return;
-  const box = $('#qMedia'), img = box.querySelector('img'), dur = Math.round(S.limitMs * 0.85);
+  const box = $('#qMedia'), img = box.querySelector('img'), dur = Math.round(S.limitMs * 0.75);
   if (q.media.kind === 'song' && clip) {
     box.classList.add('playing');
     clip.currentTime = 0;
     clip.play().catch(() => {});
   } else if (q.media.kind === 'logo' && img) {
-    img.style.transition = `transform ${dur}ms cubic-bezier(.3,0,.4,1)`;
-    requestAnimationFrame(() => (img.style.transform = 'scale(1)'));
+    img.style.transition = `transform ${dur}ms cubic-bezier(.15,.55,.35,1)`;
+    void img.offsetWidth; img.style.transform = 'scale(1)'; // reflow first so the transition runs
   } else if (q.media.kind === 'album' && img) {
-    img.style.transition = `filter ${dur}ms linear`;
-    requestAnimationFrame(() => box.classList.add('sharp'));
+    img.style.transition = `filter ${dur}ms cubic-bezier(.3,.5,.5,1)`;
+    void img.offsetWidth; box.classList.add('sharp');
   }
 }
 function revealMedia(q) {
