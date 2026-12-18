@@ -1,0 +1,6 @@
+android
+helm
+deploy
+.github
+**/node_modules
+*.md

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The game runs on https://quiz.sep.dev; cleartext stays allowed so a test build can point at a laptop (-PgameUrl=http://...). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

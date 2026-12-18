@@ -1,0 +1,189 @@
+'use strict';
+/* Quizavond – phone controller. Served by the TV app over your home Wi-Fi. */
+
+const $ = (s) => document.querySelector(s);
+const SHAPES = [
+  '<svg viewBox="0 0 64 64"><path d="M32 6 60 56H4z" fill="#fff"/></svg>',
+  '<svg viewBox="0 0 64 64"><path d="M32 4 60 32 32 60 4 32z" fill="#fff"/></svg>',
+  '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#fff"/></svg>',
+  '<svg viewBox="0 0 64 64"><rect x="7" y="7" width="50" height="50" rx="4" fill="#fff"/></svg>',
+];
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+let token = store.get('qa_token');
+if (!token) { token = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); store.set('qa_token', token); }
+
+let myName = store.get('qa_name') || '';
+const codeFromPath = (location.pathname.match(/^\/([A-Za-z]{4})\/?$/) || [])[1];
+let room = codeFromPath ? codeFromPath.toUpperCase() : '';
+let roomOk = false;     // server confirmed the room exists
+let joined = false;      // has the TV accepted us this session?
+let wantJoin = false;    // has the user pressed "Meedoen"?
+let qIdx = 0;
+let barRaf = 0;
+let score = 0;
+
+$('#name').value = myName;
+$('#code').value = room;
+$('#code').style.display = room ? 'none' : '';
+$('#code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('on', el.id === id));
+}
+function setMe(name, avatar) {
+  document.querySelectorAll('.me .nm').forEach((e) => (e.textContent = name));
+  document.querySelectorAll('.me .av').forEach((e) => (e.textContent = avatar));
+  $('#waitAv').textContent = avatar;
+}
+function setScore(s) {
+  score = s;
+  document.querySelectorAll('.topbar .score').forEach((e) => (e.textContent = s ? `${s} pt` : ''));
+}
+const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+
+/* ---------- Connection ---------- */
+let ws, retry = 0, stopped = false;
+function overlay(on, title, sub) {
+  $('#offline').classList.toggle('on', on);
+  if (title) $('#offTitle').textContent = title;
+  if (sub) $('#offSub').textContent = sub;
+}
+function connect() {
+  if (!room) return;
+  stopped = false;
+  const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=player&room=${room}`);
+  ws = sock;
+  sock.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch { return; } handle(m); };
+  sock.onclose = () => {
+    if (ws !== sock || stopped) return;
+    if (wantJoin) overlay(true, 'Verbinding kwijt…', 'We proberen het opnieuw.');
+    setTimeout(connect, Math.min(4000, 500 * 2 ** retry++));
+  };
+}
+function noRoom() {
+  stopped = true; roomOk = false; wantJoin = false; joined = false;
+  overlay(false);
+  $('#code').style.display = '';
+  $('#code').value = '';
+  $('#joinErr').textContent = room ? `Geen spel gevonden met code ${room}. Kijk op de tv.` : '';
+  room = '';
+  history.replaceState(null, '', '/');
+  show('join');
+}
+function send(d) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(d)); }
+function sendJoin() { send({ type: 'join', name: myName, token }); }
+setInterval(() => send({ type: 'ping' }), 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && room && !stopped && (!ws || ws.readyState > 1)) connect();
+});
+
+$('#joinForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const n = $('#name').value.replace(/\s+/g, ' ').trim();
+  if (!n) { $('#joinErr').textContent = 'Vul eerst een naam in'; return; }
+  const c = $('#code').value.trim().toUpperCase();
+  if (!room && !/^[A-Z]{4}$/.test(c)) { $('#joinErr').textContent = 'Vul de code van 4 letters in die op de tv staat'; return; }
+  myName = n.slice(0, 16);
+  store.set('qa_name', myName);
+  wantJoin = true;
+  $('#joinErr').textContent = '';
+  $('#name').blur();
+  if (!room) { room = c; history.replaceState(null, '', '/' + room); }
+  if (roomOk && ws && ws.readyState === 1) sendJoin();
+  else { overlay(true, 'Verbinden…', 'Even geduld.'); if (!ws || ws.readyState > 1 || stopped) connect(); }
+});
+
+/* ---------- Messages ---------- */
+function handle(m) {
+  if (m.t === 'hello') {
+    retry = 0; roomOk = true;
+    if (m.tv) overlay(false); else if (wantJoin) overlay(true, 'Wachten op de tv…', 'Staat Quizavond open op de tv?');
+    if (wantJoin) sendJoin();
+    return;
+  }
+  if (m.t === 'noroom') return noRoom();
+  if (m.t === 'full') { stopped = true; overlay(false); $('#joinErr').textContent = 'Dit spel zit vol.'; show('join'); return; }
+  if (m.t === 'tvgone') { if (wantJoin) overlay(true, 'Wachten op de tv…', 'De tv is even weg. Zodra hij terug is ga je verder.'); return; }
+  if (m.t === 'tvreset') { overlay(false); joined = false; if (wantJoin) sendJoin(); return; }
+  switch (m.type) {
+    case 'joined':
+      joined = true; overlay(false); myName = m.name; setMe(m.name, m.avatar); buzz(30);
+      break;
+    case 'lobby':
+      if (!joined) return;
+      setScore(0);
+      $('#waitTitle').textContent = 'Je doet mee!';
+      $('#waitSub').textContent = 'Kijk naar de tv. De quiz begint zo.';
+      show('wait');
+      break;
+    case 'get-ready':
+      $('#waitTitle').textContent = `Vraag ${m.idx} van ${m.total}`;
+      $('#waitSub').textContent = 'Lees de vraag op de tv…';
+      show('wait');
+      break;
+    case 'question': return showQuestion(m);
+    case 'locked': cancelAnimationFrame(barRaf); show('locked'); break;
+    case 'result': return showResult(m);
+    case 'final': return showFinal(m);
+  }
+}
+
+function showQuestion(m) {
+  qIdx = m.idx;
+  $('#qHead').textContent = `Vraag ${m.idx}/${m.total}`;
+  $('#qText').textContent = m.question;
+  const grid = $('#grid');
+  grid.className = 'grid' + (m.answers.length === 2 ? ' two' : '');
+  grid.innerHTML = '';
+  m.answers.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.className = `btn b${i}`;
+    b.innerHTML = SHAPES[i] + '<span></span>';
+    b.querySelector('span').textContent = a;
+    b.addEventListener('click', () => {
+      send({ type: 'answer', idx: qIdx, choice: i });
+      buzz(20);
+      cancelAnimationFrame(barRaf);
+      show('locked');
+    }, { once: true });
+    grid.appendChild(b);
+  });
+  const end = performance.now() + m.leftMs;
+  const bar = $('#tbar');
+  const step = () => {
+    const left = Math.max(0, end - performance.now());
+    bar.style.width = (100 * left / m.limitMs) + '%';
+    if (left > 0) barRaf = requestAnimationFrame(step);
+  };
+  cancelAnimationFrame(barRaf); step();
+  show('question');
+}
+
+function showResult(m) {
+  cancelAnimationFrame(barRaf);
+  setScore(m.score);
+  const el = $('#result');
+  el.className = 'screen center ' + (m.correct ? 'good' : m.answered ? 'bad' : 'none');
+  $('#resIcon').textContent = m.correct ? '✓' : m.answered ? '✗' : '⏰';
+  $('#resTitle').textContent = m.correct ? (m.streak >= 3 ? `Goed! 🔥 ${m.streak} op rij` : 'Goed!') : m.answered ? 'Helaas, fout' : 'Te laat!';
+  $('#resPoints').textContent = m.correct ? `+${m.points}` : '+0';
+  $('#resAnswer').textContent = m.correct ? '' : `Het juiste antwoord was: ${m.correctAnswer}`;
+  $('#resRank').textContent = `Je staat ${m.rank}e van ${m.players} · ${m.score} punten`;
+  buzz(m.correct ? [40, 60, 40] : 200);
+  show('result');
+}
+
+function showFinal(m) {
+  setScore(m.score);
+  $('#finTrophy').textContent = ['🏆', '🥈', '🥉'][m.rank - 1] || '🎉';
+  $('#finTitle').textContent = m.rank === 1 ? 'Je hebt gewonnen!' : `Je bent ${m.rank}e geworden`;
+  $('#finSub').textContent = `${m.score} punten · ${m.players} spelers. Wacht op een nieuw spel op de tv.`;
+  buzz(m.rank === 1 ? [60, 80, 60, 80, 200] : 80);
+  show('final');
+}
+
+connect();

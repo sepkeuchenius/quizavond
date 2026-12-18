@@ -1,0 +1,8 @@
+name: quizavond
+
+image: ghcr.io/sepkeuchenius/quizavond
+imagePullPolicy: IfNotPresent
+imagePullSecrets:
+  - ghcr-pull
+
+domain: quiz.sep.dev

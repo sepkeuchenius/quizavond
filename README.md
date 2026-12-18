@@ -1,0 +1,79 @@
+# Quizavond
+
+Kahoot-style trivia for the Google TV. The TV shows the questions; everyone answers on their phone.
+
+- **Server** (`server/`, `web/`): runs on the seppi cluster at **https://quiz.sep.dev**. It serves the TV screen and
+  the phone web app, relays game messages per room and proxies [Open Trivia DB](https://opentdb.com).
+- **TV app** (`android/`): a thin Android TV app that opens `https://quiz.sep.dev/tv` full screen. Remote: ▲▼◀▶ + OK.
+- **Phones**: no app. Scan the QR code on the TV, or go to `quiz.sep.dev` and type the 4-letter code.
+- Questions are in English (Open Trivia DB has no Dutch); the interface is Dutch.
+
+Each TV gets its own room code, which survives reloads and app restarts. Game state lives in the TV page,
+so a server restart ends a running game; the TV reconnects on its own and players rejoin with the code.
+
+## Deploying (same flow as sepdev)
+
+On a push to `main` that touches `web/`, `server/`, `helm/` or the `Dockerfile`, `.github/workflows/deploy.yml`:
+
+1. builds `ghcr.io/sepkeuchenius/quizavond:<sha>` for linux/arm64 and linux/amd64,
+2. writes `applications/quizavond.yaml` in the gitops repo (from `deploy/argocd-application.yaml`), pinning that
+   commit and image. Argo CD's root app picks it up and syncs the chart in `helm/` into the `sep-dev` namespace.
+
+The chart has one pod (rooms are in memory, so `replicas: 1` and `Recreate`), a Service, an nginx Ingress with long
+WebSocket timeouts, and a cert-manager `Certificate` from the `letsencrypt` ClusterIssuer. It pulls with `ghcr-pull`.
+
+### One-time setup
+
+1. Create the repo and push:
+   ```bash
+   gh repo create sepkeuchenius/quizavond --public --source . --push
+   ```
+   Public means Argo CD can read it without a credential. If you make it private, add a read credential in Argo CD
+   like you did for moneymap.
+2. Add the `GITOPS_DEPLOY_KEY` secret to the new repo: the private half of a deploy key with write access on
+   `sepkeuchenius/gitops`, the same kind sepdev uses.
+3. DNS: point `quiz.sep.dev` at the ingress, the same way as `seerr.sep.dev`. Skip this if you have a wildcard.
+4. Re-run the *Build and promote* workflow if the first push ran before the secret existed.
+
+## TV app
+
+Build: push a change under `android/` (or run *Build TV app* manually) and download the APK from the run's
+artifacts, or locally:
+
+```bash
+cd android && ./gradlew assembleRelease     # → app/build/outputs/apk/release/app-release.apk
+# test build against a laptop: ./gradlew assembleRelease -PgameUrl=http://192.168.2.x:8765
+```
+
+Install on the Google TV over Wi-Fi:
+
+1. *Settings > System > About*: press OK on *Android TV OS build* 7× to enable developer options.
+2. *Settings > System > Developer options*: turn on *USB debugging* / *Wireless debugging*.
+3. `adb connect <tv-ip>:5555` (newer Google TV: `adb pair` with the code shown under Wireless debugging first),
+   then `adb install -r app-release.apk`.
+
+## How to play
+
+1. Open Quizavond on the TV. Players scan the QR code (or go to quiz.sep.dev and enter the code) and pick a name.
+2. Remote: ▲▼ pick a setting, ◀▶ change it (category, difficulty, number of questions, time). OK on *Start de quiz*.
+3. Correct answers score 1000 → 500 points depending on speed; three right in a row starts a streak bonus.
+4. OK skips ahead; Back twice stops the game.
+
+## Local development
+
+```bash
+cd server && npm install
+npm start            # Open Trivia DB
+npm run mock         # built-in sample questions, works offline
+```
+
+TV: `http://localhost:8765/tv` (arrow keys, Enter, Escape = Back). Phones: `http://<laptop-ip>:8765/<CODE>`.
+Set `PUBLIC_URL` to change the URL shown in the QR code.
+
+## Files
+
+- `web/tv.html`, `web/tv.js`: TV screen and all game logic
+- `web/index.html`, `web/phone.js`: phone web app
+- `server/server.js`: static files, rooms + WebSocket relay, rate-limited Open Trivia DB proxy, `/healthz`
+- `helm/`: Kubernetes chart · `deploy/argocd-application.yaml`: gitops Application template
+- `android/`: TV app (WebView + Back/OK handling + offline retry)

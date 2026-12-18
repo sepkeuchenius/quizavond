@@ -1,0 +1,14 @@
+{
+  "name": "quizavond-dev-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop test server for Quizavond (same protocol as the Android TV app)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "mock": "MOCK=1 node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

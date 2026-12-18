@@ -1,0 +1,27 @@
+# Template for gitops/applications/quizavond.yaml. The deploy workflow fills in __SHA__ and writes it to the gitops repo.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: quizavond
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sepkeuchenius/quizavond.git
+    targetRevision: __SHA__
+    path: helm
+    helm:
+      valueFiles:
+        - values.yaml
+      parameters:
+        - name: image
+          value: ghcr.io/sepkeuchenius/quizavond:__SHA__
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sep-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

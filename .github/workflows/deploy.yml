@@ -1,0 +1,122 @@
+name: Build and promote
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - web/**
+      - server/**
+      - helm/**
+      - deploy/**
+      - Dockerfile
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: quizavond-deploy
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/sepkeuchenius/quizavond
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+          - arch: amd64
+            runner: ubuntu-24.04
+            platform: linux/amd64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        shell: bash
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+      - name: Build and push
+        shell: bash
+        run: |
+          docker buildx build \
+            --file Dockerfile \
+            --platform "${{ matrix.platform }}" \
+            --provenance=false \
+            --sbom=false \
+            --tag "${IMAGE}:${GITHUB_SHA}-${{ matrix.arch }}" \
+            --push \
+            .
+
+  promote:
+    name: Publish multi-arch image and update gitops
+    needs: build
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: app
+
+      - name: Log in to GHCR
+        shell: bash
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+      - name: Publish multi-arch manifest
+        shell: bash
+        run: |
+          docker buildx imagetools create \
+            --tag "${IMAGE}:${GITHUB_SHA}" \
+            "${IMAGE}:${GITHUB_SHA}-arm64" \
+            "${IMAGE}:${GITHUB_SHA}-amd64"
+
+      - name: Checkout gitops
+        uses: actions/checkout@v4
+        with:
+          repository: sepkeuchenius/gitops
+          ssh-key: ${{ secrets.GITOPS_DEPLOY_KEY }}
+          path: gitops
+          persist-credentials: true
+
+      # Writes gitops/applications/quizavond.yaml from deploy/argocd-application.yaml,
+      # pinning this commit and image. The first run creates the file, which makes Argo CD install the app.
+      - name: Pin the built version
+        shell: bash
+        run: |
+          sed "s/__SHA__/${GITHUB_SHA}/g" app/deploy/argocd-application.yaml \
+            | grep -v '^# Template for' > gitops/applications/quizavond.yaml
+          cat gitops/applications/quizavond.yaml
+
+      - name: Push gitops
+        shell: bash
+        working-directory: gitops
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add applications/quizavond.yaml
+          if git diff --cached --quiet; then
+            echo "Gitops already pins this commit."
+            exit 0
+          fi
+          git commit -m "Promote quizavond ${GITHUB_SHA}"
+          git push origin HEAD

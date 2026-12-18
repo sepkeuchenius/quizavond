@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quizavond</title>
+<style>
+  :root {
+    --bg1: #120b2e; --bg2: #2b1468; --ink: #fff; --muted: #b9b0e0;
+    --accent: #ffb020; --panel: rgba(255,255,255,.08); --line: rgba(255,255,255,.16);
+    --c0: #e5484d; --c1: #2f7cf6; --c2: #e8a400; --c3: #2fa84f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg1); }
+  body { font-family: "Nunito", "Segoe UI", Roboto, system-ui, sans-serif; color: var(--ink); }
+  #stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0;
+    background: radial-gradient(1400px 900px at 20% 0%, var(--bg2), var(--bg1) 70%);
+    overflow: hidden;
+  }
+  .screen { position: absolute; inset: 0; padding: 70px 90px; display: none; flex-direction: column; }
+  .screen.on { display: flex; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  h1 { font-size: 96px; font-weight: 900; letter-spacing: -2px; }
+  h1 .dot { color: var(--accent); }
+  .muted { color: var(--muted); }
+
+  /* Lobby */
+  #lobby { flex-direction: row; gap: 70px; }
+  .lobby-left { width: 620px; display: flex; flex-direction: column; }
+  .join-card { margin-top: 30px; background: #fff; color: #1b1240; border-radius: 36px; padding: 36px; text-align: center; }
+  .join-card .qr svg { width: 340px; height: 340px; display: block; margin: 0 auto; }
+  .join-card .step { font-size: 30px; font-weight: 800; margin-bottom: 18px; }
+  .join-card .or { font-size: 28px; color: #6b6290; margin-top: 22px; }
+  .join-card .or b { color: #1b1240; }
+  .join-card .code { font-size: 92px; font-weight: 900; letter-spacing: 18px; color: #4b2bd1; line-height: 1.05; margin-top: 4px; padding-left: 18px; }
+  .lobby-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .settings { display: grid; gap: 14px; margin-top: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 20px 30px; border-radius: 22px;
+         background: var(--panel); border: 3px solid transparent; font-size: 34px; font-weight: 700; cursor: pointer; }
+  .row .val { display: flex; align-items: center; gap: 22px; font-weight: 900; }
+  .row .arrow { opacity: 0; color: var(--accent); }
+  .row.focus { border-color: var(--accent); background: rgba(255,176,32,.12); }
+  .row.focus .arrow { opacity: 1; }
+  .start { justify-content: center; background: var(--accent); color: #23104d; font-size: 42px; font-weight: 900; margin-top: 10px; }
+  .start.focus { background: var(--accent); border-color: #fff; transform: scale(1.02); box-shadow: 0 0 0 8px rgba(255,255,255,.15); }
+  .start.disabled, .start.disabled.focus { background: rgba(255,255,255,.12); color: var(--muted); }
+  .players-head { display: flex; justify-content: space-between; align-items: baseline; margin: 40px 0 18px; font-size: 36px; font-weight: 800; }
+  .players { display: flex; flex-wrap: wrap; gap: 16px; align-content: flex-start; flex: 1; overflow: hidden; }
+  .chip { display: flex; align-items: center; gap: 12px; padding: 12px 26px 12px 14px; background: var(--panel); border-radius: 999px;
+          font-size: 32px; font-weight: 800; animation: pop .4s cubic-bezier(.2,1.6,.4,1); }
+  .chip .av { font-size: 40px; }
+  .chip.off { opacity: .4; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+  .hint { font-size: 26px; color: var(--muted); margin-top: 16px; }
+  .empty { font-size: 32px; color: var(--muted); }
+
+  /* Loading / message */
+  .center { align-items: center; justify-content: center; text-align: center; }
+  .spinner { width: 110px; height: 110px; border-radius: 50%; border: 12px solid var(--panel); border-top-color: var(--accent); animation: spin 1s linear infinite; margin-bottom: 40px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .big-msg { font-size: 56px; font-weight: 900; max-width: 1400px; }
+  .sub-msg { font-size: 34px; color: var(--muted); margin-top: 20px; max-width: 1300px; }
+
+  /* Question */
+  .qtop { display: flex; justify-content: space-between; align-items: center; font-size: 32px; font-weight: 800; color: var(--muted); }
+  .pill { background: var(--panel); padding: 10px 26px; border-radius: 999px; }
+  .qtext { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 68px; font-weight: 900;
+           line-height: 1.18; padding: 20px 60px; }
+  #question.intro .qtext { font-size: 84px; }
+  .qmid { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; }
+  .timer { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; font-size: 66px; font-weight: 900;
+           background: conic-gradient(var(--accent) var(--p, 100%), rgba(255,255,255,.1) 0); position: relative; }
+  .timer::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--bg1); }
+  .timer span { position: relative; z-index: 1; }
+  .answered { text-align: center; font-size: 34px; font-weight: 800; }
+  .answered b { display: block; font-size: 80px; line-height: 1; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; height: 330px; }
+  .answers.two { grid-template-columns: 1fr 1fr; }
+  .ans { display: flex; align-items: center; gap: 28px; border-radius: 24px; padding: 0 36px; font-size: 44px; font-weight: 800;
+         position: relative; overflow: hidden; transition: opacity .3s, transform .3s; }
+  .ans .shape { width: 64px; height: 64px; flex: none; }
+  .ans .txt { flex: 1; line-height: 1.15; }
+  .ans .count { font-size: 44px; font-weight: 900; opacity: 0; }
+  .a0 { background: var(--c0); } .a1 { background: var(--c1); } .a2 { background: var(--c2); } .a3 { background: var(--c3); }
+  .reveal .ans.wrong { opacity: .28; transform: scale(.97); }
+  .reveal .ans.right { box-shadow: 0 0 0 8px #fff; }
+  .reveal .ans .count { opacity: 1; }
+  .reveal .ans.right .txt::after { content: "  ✓"; }
+  #question.intro .qmid, #question.intro .answers { visibility: hidden; }
+  .introbar { height: 12px; border-radius: 6px; background: var(--panel); overflow: hidden; margin-bottom: 40px; display: none; }
+  .introbar i { display: block; height: 100%; background: var(--accent); width: 0; }
+  #question.intro .introbar { display: block; }
+  #question.intro .introbar i { animation: grow var(--intro, 3s) linear forwards; }
+  @keyframes grow { to { width: 100%; } }
+
+  /* Scoreboard */
+  .sb-title { font-size: 72px; font-weight: 900; text-align: center; margin-bottom: 50px; }
+  .sb { display: flex; flex-direction: column; gap: 18px; width: 1300px; margin: 0 auto; }
+  .sb-row { display: flex; align-items: center; gap: 26px; background: var(--panel); border-radius: 24px; padding: 20px 34px; font-size: 44px; font-weight: 800;
+            animation: slide .5s cubic-bezier(.2,1.2,.4,1) both; }
+  .sb-row .pos { width: 60px; color: var(--muted); }
+  .sb-row .av { font-size: 52px; }
+  .sb-row .nm { flex: 1; }
+  .sb-row .delta { font-size: 32px; color: var(--accent); min-width: 140px; text-align: right; }
+  .sb-row .sc { min-width: 160px; text-align: right; font-weight: 900; }
+  .sb-row.first { background: rgba(255,176,32,.2); }
+  @keyframes slide { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+  .streak { font-size: 28px; }
+
+  /* Podium */
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 30px; flex: 1; padding-top: 40px; }
+  .pod { width: 400px; display: flex; flex-direction: column; align-items: center; }
+  .pod .who { text-align: center; margin-bottom: 20px; animation: pop .6s cubic-bezier(.2,1.6,.4,1) both; }
+  .pod .who .av { font-size: 110px; display: block; }
+  .pod .who .nm { font-size: 46px; font-weight: 900; }
+  .pod .who .sc { font-size: 34px; color: var(--muted); font-weight: 800; }
+  .pod .block { width: 100%; border-radius: 24px 24px 0 0; display: grid; place-items: start center; padding-top: 24px; font-size: 100px; font-weight: 900; }
+  .p1 .block { height: 420px; background: linear-gradient(#ffcb45, #e89b00); color: #5a3a00; }
+  .p2 .block { height: 300px; background: linear-gradient(#dfe3f0, #a8aec4); color: #3c4258; }
+  .p3 .block { height: 210px; background: linear-gradient(#f0a46a, #b8642b); color: #4d2408; }
+  .rest { text-align: center; font-size: 30px; color: var(--muted); margin-top: 24px; }
+  .footer-hint { position: absolute; right: 90px; bottom: 40px; font-size: 28px; color: var(--muted); }
+  .footer-hint b { color: var(--ink); background: var(--panel); padding: 4px 16px; border-radius: 10px; }
+
+  #toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); background: #fff; color: #1b1240; font-size: 32px; font-weight: 800;
+           padding: 20px 40px; border-radius: 999px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  .confetti { position: absolute; top: -40px; width: 18px; height: 28px; border-radius: 4px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(1200px) rotate(720deg); } }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section id="lobby" class="screen">
+    <div class="lobby-left">
+      <h1>Quizavond<span class="dot">.</span></h1>
+      <div class="join-card">
+        <div class="step">Scan om mee te doen</div>
+        <div class="qr" id="qr"></div>
+        <div class="or">of ga naar <b id="joinUrl">…</b> met code</div>
+        <div class="code" id="roomCode">····</div>
+      </div>
+    </div>
+    <div class="lobby-right">
+      <div class="settings" id="settings"></div>
+      <div class="players-head"><span>Spelers</span><span class="muted" id="playerCount">0</span></div>
+      <div class="players" id="players"></div>
+      <div class="hint">▲▼ kiezen &nbsp;·&nbsp; ◀▶ aanpassen &nbsp;·&nbsp; OK starten</div>
+    </div>
+  </section>
+
+  <section id="loading" class="screen center">
+    <div class="spinner"></div>
+    <div class="big-msg" id="loadingMsg">Vragen ophalen…</div>
+    <div class="sub-msg" id="loadingSub"></div>
+  </section>
+
+  <section id="error" class="screen center">
+    <div class="big-msg" id="errorMsg">Er ging iets mis</div>
+    <div class="sub-msg" id="errorSub"></div>
+    <div class="sub-msg"><b>OK</b> opnieuw proberen &nbsp;·&nbsp; <b>Terug</b> naar de lobby</div>
+  </section>
+
+  <section id="question" class="screen">
+    <div class="qtop">
+      <span class="pill" id="qNum">Vraag 1 van 10</span>
+      <span class="pill" id="qCat">Categorie</span>
+    </div>
+    <div class="qtext" id="qText"></div>
+    <div class="introbar"><i></i></div>
+    <div class="qmid">
+      <div class="timer" id="timer"><span id="timerNum">20</span></div>
+      <div class="answered"><b id="answeredNum">0</b>antwoorden</div>
+    </div>
+    <div class="answers" id="answers"></div>
+  </section>
+
+  <section id="scores" class="screen">
+    <div class="sb-title" id="sbTitle">Tussenstand</div>
+    <div class="sb" id="sb"></div>
+    <div class="footer-hint"><b>OK</b> volgende</div>
+  </section>
+
+  <section id="final" class="screen">
+    <h1 style="text-align:center">En de winnaar is…</h1>
+    <div class="podium" id="podium"></div>
+    <div class="rest" id="rest"></div>
+    <div class="footer-hint"><b>OK</b> nieuw spel</div>
+  </section>
+
+  <div id="toast"></div>
+</div>
+<script src="qrcode.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

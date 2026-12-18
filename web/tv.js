@@ -1,0 +1,569 @@
+'use strict';
+/* Quizavond – TV host. Runs in the Android TV app's WebView (or any browser via the dev server).
+   The native side only relays WebSocket messages; all game logic lives here. */
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const SHAPES = [
+  '<svg class="shape" viewBox="0 0 64 64"><path d="M32 6 60 56H4z" fill="#fff"/></svg>',
+  '<svg class="shape" viewBox="0 0 64 64"><path d="M32 4 60 32 32 60 4 32z" fill="#fff"/></svg>',
+  '<svg class="shape" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#fff"/></svg>',
+  '<svg class="shape" viewBox="0 0 64 64"><rect x="7" y="7" width="50" height="50" rx="4" fill="#fff"/></svg>',
+];
+const AVATARS = ['🦊', '🐼', '🐸', '🦁', '🐙', '🦉', '🐧', '🐯', '🦄', '🐨', '🐵', '🐳', '🦖', '🐝', '🦩', '🐢', '🐰', '🐶', '🐱', '🦔'];
+
+const CATEGORIES = [
+  [0, 'Alles door elkaar'], [9, 'Algemene kennis'], [17, 'Wetenschap & natuur'], [22, 'Aardrijkskunde'],
+  [23, 'Geschiedenis'], [21, 'Sport'], [11, 'Film'], [12, 'Muziek'], [14, 'Televisie'], [15, 'Videogames'],
+  [27, 'Dieren'], [18, 'Computers'], [10, 'Boeken'], [25, 'Kunst'], [20, 'Mythologie'], [19, 'Wiskunde'],
+  [26, 'Beroemdheden'], [28, 'Voertuigen'], [16, 'Bordspellen'], [29, 'Strips'], [30, 'Gadgets'],
+  [31, 'Anime & manga'], [32, 'Tekenfilms'], [13, 'Musicals & theater'], [24, 'Politiek'],
+];
+const CAT_NAME = Object.fromEntries(CATEGORIES.filter((c) => c[0]).map((c) => [c[0], c[1]]));
+const DIFFS = [['', 'Gemengd'], ['easy', 'Makkelijk'], ['medium', 'Gemiddeld'], ['hard', 'Moeilijk']];
+const DIFF_NL = { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk' };
+const COUNTS = [5, 10, 15, 20, 30];
+const TIMES = [10, 15, 20, 30];
+const INTRO_MS = 3500;
+
+const S = {
+  phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
+  players: new Map(), // token -> player
+  conns: new Map(), // connId -> token
+  settings: load('qa_settings', { cat: 0, diff: 0, count: 1, time: 2 }),
+  focus: 4,
+  questions: [],
+  qi: -1,
+  qStart: 0,
+  limitMs: 20000,
+  answers: new Map(), // token -> { choice, ms }
+  tick: null,
+  advanceTimer: null,
+  joinUrl: '',
+  room: '',
+  publicUrl: null,
+  otdbToken: localStorage.getItem('qa_otdb_token') || '',
+  backArmed: false,
+};
+
+function load(k, d) { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k) || '{}')); } catch { return d; } }
+function saveSettings() { try { localStorage.setItem('qa_settings', JSON.stringify(S.settings)); } catch {} }
+
+/* ---------- Stage scaling (design at 1920×1080) ---------- */
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const st = $('#stage');
+  st.style.transform = `scale(${s})`;
+  st.style.left = (innerWidth - 1920 * s) / 2 + 'px';
+  st.style.top = (innerHeight - 1080 * s) / 2 + 'px';
+}
+addEventListener('resize', fit);
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('on', el.id === id));
+}
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+/* ---------- Sound (tiny synth, no assets) ---------- */
+let actx;
+function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, when = 0) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    const t0 = actx.currentTime + when;
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch {}
+}
+const sfx = {
+  join: () => { beep(660, 0.08); beep(990, 0.12, 'sine', 0.12, 0.08); },
+  tick: () => beep(1200, 0.05, 'square', 0.05),
+  go: () => { beep(523, 0.1); beep(784, 0.18, 'sine', 0.15, 0.1); },
+  reveal: () => { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, 'triangle', 0.14, i * 0.09)); },
+  win: () => { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => beep(f, 0.25, 'triangle', 0.15, i * 0.14)); },
+};
+
+/* ---------- Connection to the in-app relay ---------- */
+let ws;
+function connect() {
+  // Reuse the same room code across reloads/app restarts so phones stay connected.
+  const saved = load('qa_room', {});
+  const q = saved.code && saved.key ? `&room=${saved.code}&key=${saved.key}` : '';
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=tv${q}`);
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.t === 'msg') onPlayerMsg(m.id, m.d || {});
+    else if (m.t === 'close') onPlayerClose(m.id);
+    else if (m.t === 'room') onRoom(m);
+    else if (m.t === 'full') { $('#joinUrl').textContent = 'Server is vol, probeer het later opnieuw'; }
+  };
+  ws.onclose = () => { setTimeout(connect, 1500); };
+}
+function onRoom(m) {
+  if (S.room && S.room !== m.code) {
+    // Got a fresh room (old one expired): everyone has to rejoin with the new code.
+    S.players.clear(); S.conns.clear();
+    if (S.phase !== 'lobby') toLobby();
+  }
+  S.room = m.code;
+  try { localStorage.setItem('qa_room', JSON.stringify({ code: m.code, key: m.key })); } catch {}
+  renderJoinInfo();
+  if (S.phase === 'lobby') renderPlayers();
+}
+setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"t":"ping"}'); }, 10000);
+
+function sendTo(p, d) {
+  if (p.conn != null && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'send', id: p.conn, d }));
+}
+function sendAll(fn) { S.players.forEach((p) => sendTo(p, typeof fn === 'function' ? fn(p) : fn)); }
+
+function onPlayerMsg(conn, d) {
+  if (d.type === 'join') return onJoin(conn, d);
+  const p = S.players.get(S.conns.get(conn));
+  if (!p) return;
+  if (d.type === 'answer') onAnswer(p, d);
+}
+
+function onJoin(conn, d) {
+  const token = String(d.token || '').slice(0, 64);
+  let name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  if (!token || !name) return;
+  let p = S.players.get(token);
+  if (p) {
+    if (p.conn != null && p.conn !== conn) S.conns.delete(p.conn);
+  } else {
+    if (S.players.size >= 40) return; // room is full
+    const taken = new Set([...S.players.values()].map((x) => x.name.toLowerCase()));
+    let n = name, i = 2;
+    while (taken.has(n.toLowerCase())) n = `${name.slice(0, 13)} ${i++}`;
+    const used = new Set([...S.players.values()].map((x) => x.avatar));
+    const avatar = AVATARS.find((a) => !used.has(a)) || AVATARS[S.players.size % AVATARS.length];
+    p = { token, name: n, avatar, score: 0, streak: 0, last: null, conn: null };
+    S.players.set(token, p);
+    sfx.join();
+  }
+  p.conn = conn;
+  S.conns.set(conn, token);
+  sendTo(p, { type: 'joined', name: p.name, avatar: p.avatar });
+  syncPlayer(p);
+  if (S.phase === 'lobby') renderPlayers();
+}
+
+function onPlayerClose(conn) {
+  const token = S.conns.get(conn);
+  S.conns.delete(conn);
+  const p = S.players.get(token);
+  if (!p || p.conn !== conn) return;
+  p.conn = null;
+  if (S.phase === 'lobby') {
+    // Drop players who leave the lobby; they can rejoin any time.
+    S.players.delete(token);
+    renderPlayers();
+  }
+  // During a question a dropped phone simply times out; it can rejoin and still answer.
+}
+
+/* What a (re)connecting phone should see right now. */
+function syncPlayer(p) {
+  switch (S.phase) {
+    case 'lobby': case 'loading': case 'error': return sendTo(p, { type: 'lobby' });
+    case 'intro': return sendTo(p, { type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
+    case 'question':
+      if (S.answers.has(p.token)) return sendTo(p, { type: 'locked' });
+      return sendTo(p, questionPayload());
+    case 'reveal': case 'scores': return sendTo(p, resultPayload(p));
+    case 'final': return sendTo(p, finalPayload(p));
+  }
+}
+
+/* ---------- Lobby ---------- */
+function settingRows() {
+  const st = S.settings;
+  return [
+    ['Categorie', CATEGORIES[st.cat][1]],
+    ['Moeilijkheid', DIFFS[st.diff][1]],
+    ['Aantal vragen', COUNTS[st.count]],
+    ['Tijd per vraag', TIMES[st.time] + ' sec'],
+  ];
+}
+function renderSettings() {
+  const rows = settingRows().map(([k, v], i) =>
+    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span>${k}</span><span class="val"><span class="arrow">◀</span>${esc(v)}<span class="arrow">▶</span></span></div>`).join('');
+  const ready = connectedPlayers().length > 0;
+  $('#settings').innerHTML = rows +
+    `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === 4 ? 'focus' : ''}" data-i="4">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
+}
+function renderPlayers() {
+  const list = [...S.players.values()];
+  $('#playerCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'speler' : 'spelers'}` : '';
+  $('#players').innerHTML = list.length
+    ? list.map((p) => `<div class="chip ${p.conn == null ? 'off' : ''}"><span class="av">${p.avatar}</span>${esc(p.name)}</div>`).join('')
+    : '<div class="empty">Nog niemand… scan de QR-code met je telefoon.</div>';
+  renderSettings();
+}
+function connectedPlayers() { return [...S.players.values()].filter((p) => p.conn != null); }
+
+function renderJoinInfo() {
+  if (!S.room) { $('#joinUrl').textContent = 'Verbinden…'; $('#roomCode').textContent = '····'; return; }
+  const base = (S.publicUrl || location.origin).replace(/\/+$/, '');
+  const url = `${base}/${S.room}`;
+  $('#roomCode').textContent = S.room;
+  if (url === S.joinUrl) return;
+  S.joinUrl = url;
+  const qr = qrcode(0, 'M');
+  qr.addData(url); qr.make();
+  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+  $('#joinUrl').textContent = base.replace(/^https?:\/\//, '');
+}
+
+function toLobby() {
+  clearTimers();
+  S.phase = 'lobby';
+  S.questions = []; S.qi = -1;
+  for (const [token, p] of S.players) {
+    if (p.conn == null) S.players.delete(token);
+    else { p.score = 0; p.streak = 0; p.last = null; }
+  }
+  show('lobby');
+  renderPlayers();
+  renderJoinInfo();
+  sendAll({ type: 'lobby' });
+}
+
+function changeSetting(i, dir) {
+  const st = S.settings;
+  const lens = [CATEGORIES.length, DIFFS.length, COUNTS.length, TIMES.length];
+  const key = ['cat', 'diff', 'count', 'time'][i];
+  st[key] = (st[key] + dir + lens[i]) % lens[i];
+  saveSettings(); renderSettings();
+}
+
+/* ---------- Questions from Open Trivia DB ---------- */
+const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+async function otdb(path) {
+  const r = await fetch('/api/otdb/' + path, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function getToken() {
+  if (S.otdbToken) return S.otdbToken;
+  try {
+    const j = await otdb('api_token.php?command=request');
+    if (j.response_code === 0) { S.otdbToken = j.token; localStorage.setItem('qa_otdb_token', j.token); }
+  } catch {}
+  return S.otdbToken;
+}
+
+async function fetchQuestions() {
+  const st = S.settings;
+  const amount = COUNTS[st.count];
+  const attempts = [
+    { cat: CATEGORIES[st.cat][0], diff: DIFFS[st.diff][0] },
+    { cat: CATEGORIES[st.cat][0], diff: '' },
+    { cat: 0, diff: DIFFS[st.diff][0] },
+    { cat: 0, diff: '' },
+  ];
+  await getToken();
+  let tokenReset = false;
+  for (let a = 0; a < attempts.length; a++) {
+    const { cat, diff } = attempts[a];
+    if (a > 0 && attempts[a - 1].cat === cat && attempts[a - 1].diff === diff) continue;
+    let q = `api.php?amount=${amount}&encode=url3986`;
+    if (cat) q += `&category=${cat}`;
+    if (diff) q += `&difficulty=${diff}`;
+    for (let tries = 0; tries < 4; tries++) {
+      const j = await otdb(q + (S.otdbToken ? `&token=${S.otdbToken}` : ''));
+      if (j.response_code === 0) return { list: j.results, fellBack: a > 0 };
+      if (j.response_code === 5) { $('#loadingSub').textContent = 'Even geduld, Open Trivia DB vraagt om rustig aan te doen…'; await sleep(2000); continue; }
+      if (j.response_code === 4 && S.otdbToken && !tokenReset) { // token exhausted: reset it
+        tokenReset = true;
+        await otdb(`api_token.php?command=reset&token=${S.otdbToken}`).catch(() => {});
+        continue;
+      }
+      if (j.response_code === 3) { S.otdbToken = ''; localStorage.removeItem('qa_otdb_token'); await getToken(); continue; }
+      break; // code 1 (not enough questions) or unknown: try a broader query
+    }
+  }
+  throw new Error('Geen vragen gevonden voor deze instellingen.');
+}
+
+function normalize(r) {
+  const question = dec(r.question);
+  const correct = dec(r.correct_answer);
+  const cat = dec(r.category);
+  let answers, correctIdx;
+  if (r.type === 'boolean') {
+    answers = ['Waar', 'Niet waar'];
+    correctIdx = correct === 'True' ? 0 : 1;
+  } else {
+    answers = shuffle([correct, ...r.incorrect_answers.map(dec)]);
+    correctIdx = answers.indexOf(correct);
+  }
+  return { question, answers, correctIdx, kind: r.type, cat: catNl(cat), diff: DIFF_NL[r.difficulty] || '' };
+}
+function catNl(otdbName) {
+  const map = {
+    'General Knowledge': 9, 'Entertainment: Books': 10, 'Entertainment: Film': 11, 'Entertainment: Music': 12,
+    'Entertainment: Musicals & Theatres': 13, 'Entertainment: Television': 14, 'Entertainment: Video Games': 15,
+    'Entertainment: Board Games': 16, 'Science & Nature': 17, 'Science: Computers': 18, 'Science: Mathematics': 19,
+    'Mythology': 20, 'Sports': 21, 'Geography': 22, 'History': 23, 'Politics': 24, 'Art': 25, 'Celebrities': 26,
+    'Animals': 27, 'Vehicles': 28, 'Entertainment: Comics': 29, 'Science: Gadgets': 30,
+    'Entertainment: Japanese Anime & Manga': 31, 'Entertainment: Cartoon & Animations': 32,
+  };
+  return CAT_NAME[map[otdbName]] || otdbName;
+}
+
+async function startGame() {
+  if (!connectedPlayers().length) { toast('Er moet minstens één speler meedoen'); return; }
+  clearTimers();
+  S.phase = 'loading';
+  $('#loadingMsg').textContent = 'Vragen ophalen…';
+  $('#loadingSub').textContent = '';
+  show('loading');
+  sendAll({ type: 'lobby' });
+  try {
+    const { list, fellBack } = await fetchQuestions();
+    if (S.phase !== 'loading') return; // cancelled
+    S.questions = list.map(normalize);
+    if (fellBack) toast('Te weinig vragen voor die keuze, dus een bredere mix');
+    S.limitMs = TIMES[S.settings.time] * 1000;
+    S.players.forEach((p) => { p.score = 0; p.streak = 0; p.last = null; });
+    S.qi = -1;
+    nextQuestion();
+  } catch (e) {
+    if (S.phase !== 'loading') return;
+    S.phase = 'error';
+    $('#errorMsg').textContent = 'Kon geen vragen ophalen';
+    $('#errorSub').textContent = /HTTP|fetch|Failed|network/i.test(e.message)
+      ? 'Controleer of de tv verbinding heeft met internet.' : e.message;
+    show('error');
+  }
+}
+
+/* ---------- Question flow ---------- */
+function clearTimers() { clearInterval(S.tick); clearTimeout(S.advanceTimer); S.tick = null; S.advanceTimer = null; }
+
+function nextQuestion() {
+  clearTimers();
+  S.qi++;
+  if (S.qi >= S.questions.length) return showFinal();
+  const q = S.questions[S.qi];
+  S.answers = new Map();
+  S.phase = 'intro';
+  const el = $('#question');
+  el.classList.remove('reveal');
+  el.classList.add('intro');
+  el.style.setProperty('--intro', INTRO_MS + 'ms');
+  // restart intro bar animation
+  const bar = el.querySelector('.introbar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+  $('#qNum').textContent = `Vraag ${S.qi + 1} van ${S.questions.length}`;
+  $('#qCat').textContent = [q.cat, q.diff].filter(Boolean).join(' · ');
+  $('#qText').textContent = q.question;
+  $('#answers').className = 'answers' + (q.answers.length === 2 ? ' two' : '');
+  $('#answers').innerHTML = q.answers.map((a, i) =>
+    `<div class="ans a${i}" data-i="${i}">${SHAPES[i]}<span class="txt">${esc(a)}</span><span class="count">0</span></div>`).join('');
+  $('#answeredNum').textContent = '0';
+  setTimer(S.limitMs);
+  show('question');
+  sendAll({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
+  S.advanceTimer = setTimeout(openAnswers, INTRO_MS);
+}
+
+function openAnswers() {
+  S.phase = 'question';
+  $('#question').classList.remove('intro');
+  S.qStart = performance.now();
+  S.expected = new Set(connectedPlayers().map((p) => p.token)); // who we wait for this round
+  sfx.go();
+  sendAll(questionPayload());
+  let lastSec = -1;
+  S.tick = setInterval(() => {
+    const left = Math.max(0, S.limitMs - (performance.now() - S.qStart));
+    setTimer(left);
+    const sec = Math.ceil(left / 1000);
+    if (sec !== lastSec && sec <= 5 && sec > 0) sfx.tick();
+    lastSec = sec;
+    if (left <= 0) reveal();
+  }, 100);
+}
+
+function setTimer(leftMs) {
+  $('#timerNum').textContent = Math.ceil(leftMs / 1000);
+  $('#timer').style.setProperty('--p', (100 * leftMs / S.limitMs).toFixed(1) + '%');
+}
+
+function questionPayload() {
+  const q = S.questions[S.qi];
+  const left = Math.max(0, S.limitMs - (performance.now() - S.qStart));
+  return { type: 'question', idx: S.qi + 1, total: S.questions.length, question: q.question, answers: q.answers, leftMs: Math.round(left), limitMs: S.limitMs };
+}
+
+function onAnswer(p, d) {
+  if (S.phase !== 'question' || d.idx !== S.qi + 1 || S.answers.has(p.token)) return;
+  const choice = d.choice | 0;
+  if (choice < 0 || choice >= S.questions[S.qi].answers.length) return;
+  S.answers.set(p.token, { choice, ms: performance.now() - S.qStart });
+  sendTo(p, { type: 'locked' });
+  $('#answeredNum').textContent = S.answers.size;
+  maybeAllAnswered();
+}
+function maybeAllAnswered() {
+  const waiting = [...(S.expected || [])];
+  if (waiting.length && waiting.every((t) => S.answers.has(t))) setTimeout(() => { if (S.phase === 'question') reveal(); }, 400);
+}
+
+function reveal() {
+  if (S.phase !== 'question') return;
+  clearTimers();
+  S.phase = 'reveal';
+  const q = S.questions[S.qi];
+  const counts = q.answers.map(() => 0);
+  S.players.forEach((p) => {
+    const a = S.answers.get(p.token);
+    const before = rankOf(p);
+    if (!a) { p.last = { answered: false, correct: false, points: 0 }; p.streak = 0; }
+    else {
+      counts[a.choice]++;
+      const correct = a.choice === q.correctIdx;
+      // Kahoot-style: 1000 for an instant answer, sliding to 500 at the buzzer.
+      let points = correct ? Math.round(1000 * (1 - Math.min(1, a.ms / S.limitMs) / 2)) : 0;
+      if (correct) { p.streak++; if (p.streak >= 3) points += Math.min(500, (p.streak - 2) * 100); } else p.streak = 0;
+      p.score += points;
+      p.last = { answered: true, correct, points, choice: a.choice };
+    }
+    p.last.before = before;
+  });
+  const el = $('#question');
+  el.classList.add('reveal');
+  el.querySelectorAll('.ans').forEach((a, i) => {
+    a.classList.add(i === q.correctIdx ? 'right' : 'wrong');
+    a.querySelector('.count').textContent = counts[i];
+  });
+  setTimer(0);
+  sfx.reveal();
+  sendAll((p) => resultPayload(p));
+  S.advanceTimer = setTimeout(showScores, 5000);
+}
+
+function ranking() { return [...S.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
+function rankOf(p) { return ranking().indexOf(p) + 1; }
+
+function resultPayload(p) {
+  const q = S.questions[S.qi];
+  return {
+    type: 'result', correct: !!(p.last && p.last.correct), answered: !!(p.last && p.last.answered),
+    points: p.last ? p.last.points : 0, score: p.score, rank: rankOf(p), players: S.players.size,
+    streak: p.streak, correctAnswer: q.answers[q.correctIdx], correctIdx: q.correctIdx,
+    last: S.qi === S.questions.length - 1,
+  };
+}
+
+function showScores() {
+  clearTimers();
+  if (S.qi >= S.questions.length - 1) return showFinal();
+  S.phase = 'scores';
+  const top = ranking().slice(0, 5);
+  $('#sbTitle').textContent = `Tussenstand na vraag ${S.qi + 1}`;
+  $('#sb').innerHTML = top.map((p, i) =>
+    `<div class="sb-row ${i === 0 ? 'first' : ''}" style="animation-delay:${i * 90}ms">
+      <span class="pos">${i + 1}</span><span class="av">${p.avatar}</span>
+      <span class="nm">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
+      <span class="delta">${p.last && p.last.points ? '+' + p.last.points : ''}</span>
+      <span class="sc">${p.score}</span></div>`).join('');
+  show('scores');
+  S.advanceTimer = setTimeout(nextQuestion, 6000);
+}
+
+function finalPayload(p) { return { type: 'final', rank: rankOf(p), score: p.score, players: S.players.size }; }
+
+function showFinal() {
+  clearTimers();
+  S.phase = 'final';
+  const r = ranking();
+  const order = [[1, r[1]], [0, r[0]], [2, r[2]]]; // 2nd, 1st, 3rd
+  $('#podium').innerHTML = order.filter(([, p]) => p).map(([i, p]) =>
+    `<div class="pod p${i + 1}"><div class="who" style="animation-delay:${[600, 1400, 200][i]}ms">
+      <span class="av">${p.avatar}</span><div class="nm">${esc(p.name)}</div><div class="sc">${p.score} punten</div></div>
+      <div class="block">${i + 1}</div></div>`).join('');
+  const rest = r.slice(3);
+  $('#rest').textContent = rest.map((p, i) => `${i + 4}. ${p.name} (${p.score})`).join('   ·   ');
+  show('final');
+  sfx.win();
+  confetti();
+  sendAll((p) => finalPayload(p));
+}
+
+function confetti() {
+  const colors = ['#e5484d', '#2f7cf6', '#e8a400', '#2fa84f', '#ffffff', '#ffb020'];
+  for (let i = 0; i < 120; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 1920 + 'px';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 2.5 + Math.random() * 2.5 + 's';
+    c.style.animationDelay = Math.random() * 1.5 + 's';
+    $('#final').appendChild(c);
+    setTimeout(() => c.remove(), 7000);
+  }
+}
+
+/* ---------- Remote control (D-pad) ---------- */
+function onOk() {
+  switch (S.phase) {
+    case 'lobby':
+      if (S.focus === 4) startGame(); else changeSetting(S.focus, 1);
+      break;
+    case 'error': startGame(); break;
+    case 'question': reveal(); break; // host can close the round early
+    case 'reveal': showScores(); break;
+    case 'scores': nextQuestion(); break;
+    case 'final': toLobby(); break;
+  }
+}
+
+addEventListener('keydown', (e) => {
+  const k = e.key, code = e.keyCode;
+  const isOk = k === 'Enter' || k === ' ' || code === 13 || code === 23;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k) || isOk) e.preventDefault();
+  if (isOk) { if (!e.repeat) onOk(); return; }
+  if (S.phase !== 'lobby') return;
+  if (k === 'ArrowUp') { S.focus = (S.focus + 4) % 5; renderSettings(); }
+  else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % 5; renderSettings(); }
+  else if (k === 'ArrowLeft' && S.focus < 4) changeSetting(S.focus, -1);
+  else if (k === 'ArrowRight' && S.focus < 4) changeSetting(S.focus, 1);
+});
+
+// Mouse/touch support for testing in a desktop browser.
+$('#settings').addEventListener('click', (e) => {
+  const row = e.target.closest('.row'); if (!row) return;
+  S.focus = +row.dataset.i; onOk();
+});
+
+/* Called by the Android app when Back is pressed. Return true if handled. */
+window.tvBack = function () {
+  if (S.phase === 'lobby') return false;
+  if (S.phase === 'error' || S.phase === 'final') { toLobby(); return true; }
+  if (S.backArmed) { S.backArmed = false; toLobby(); return true; }
+  S.backArmed = true;
+  toast('Druk nogmaals op Terug om het spel te stoppen');
+  setTimeout(() => { S.backArmed = false; }, 3000);
+  return true;
+};
+// In a desktop browser, Escape acts as Back. Inside the app, Android's Back key calls tvBack() directly.
+if (!/[?&]app=1/.test(location.search)) addEventListener('keydown', (e) => { if (e.key === 'Escape') window.tvBack(); });
+
+/* ---------- Boot ---------- */
+fit();
+fetch('/api/config').then((r) => r.json()).then((c) => { S.publicUrl = c.publicUrl; renderJoinInfo(); }).catch(() => {});
+connect();
+toLobby();
