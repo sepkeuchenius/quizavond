@@ -26,6 +26,13 @@ const DIFFS = [['', 'Gemengd'], ['easy', 'Makkelijk'], ['medium', 'Gemiddeld'], 
 const DIFF_NL = { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk' };
 const COUNTS = [5, 10, 15, 20, 30];
 const MUSIC = [['Aan', 0.5], ['Zacht', 0.2], ['Uit', 0]];
+const SOURCES = ['Nederlands', 'Engels (Open Trivia DB)'];
+// Dutch question bank: web/vragen/<slug>.json, written for Quizavond.
+const NL_CATS = [
+  ['', 'Alles door elkaar'], ['nederland', 'Nederland'], ['geschiedenis', 'Geschiedenis'], ['aardrijkskunde', 'Aardrijkskunde'],
+  ['sport', 'Sport'], ['muziek', 'Muziek'], ['filmtv', 'Film & tv'], ['wetenschap', 'Wetenschap'], ['natuur', 'Dieren & natuur'],
+  ['eten', 'Eten & drinken'], ['taal', 'Taal & boeken'],
+];
 const TIMES = [10, 15, 20, 30];
 const INTRO_MS = 3500;
 
@@ -33,8 +40,8 @@ const S = {
   phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
   players: new Map(), // token -> player
   conns: new Map(), // connId -> token
-  settings: load('qa_settings', { cat: 0, diff: 0, count: 1, time: 2, music: 0 }),
-  focus: 5,
+  settings: load('qa_settings', { src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, music: 0 }),
+  focus: 6,
   questions: [],
   qi: -1,
   qStart: 0,
@@ -227,22 +234,26 @@ function syncPlayer(p) {
 }
 
 /* ---------- Lobby ---------- */
-function settingRows() {
-  const st = S.settings;
+// [key, label, options] — the lobby rows, in order. The start button comes after the last one.
+function settingDefs() {
+  const nl = S.settings.src === 0;
   return [
-    ['Categorie', CATEGORIES[st.cat][1]],
-    ['Moeilijkheid', DIFFS[st.diff][1]],
-    ['Aantal vragen', COUNTS[st.count]],
-    ['Tijd per vraag', TIMES[st.time] + ' sec'],
-    ['Muziek', MUSIC[st.music][0]],
+    ['src', 'Vragen', SOURCES],
+    [nl ? 'ncat' : 'cat', 'Categorie', (nl ? NL_CATS : CATEGORIES).map((c) => c[1])],
+    ['diff', 'Moeilijkheid', DIFFS.map((d) => d[1])],
+    ['count', 'Aantal vragen', COUNTS.map(String)],
+    ['time', 'Tijd per vraag', TIMES.map((t) => t + ' sec')],
+    ['music', 'Muziek', MUSIC.map((m) => m[0])],
   ];
 }
+const START = 6; // index of the start button = number of setting rows
 function renderSettings() {
-  const rows = settingRows().map(([k, v], i) =>
-    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span>${k}</span><span class="val"><span class="arrow">◀</span>${esc(v)}<span class="arrow">▶</span></span></div>`).join('');
+  const st = S.settings;
+  const rows = settingDefs().map(([key, label, opts], i) =>
+    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span>${label}</span><span class="val"><span class="arrow">◀</span>${esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span></span></div>`).join('');
   const ready = connectedPlayers().length > 0;
   $('#settings').innerHTML = rows +
-    `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === 5 ? 'focus' : ''}" data-i="5">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
+    `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === START ? 'focus' : ''}" data-i="${START}">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
 }
 function renderPlayers() {
   const list = [...S.players.values()];
@@ -284,11 +295,67 @@ function toLobby() {
 
 function changeSetting(i, dir) {
   const st = S.settings;
-  const lens = [CATEGORIES.length, DIFFS.length, COUNTS.length, TIMES.length, MUSIC.length];
-  const key = ['cat', 'diff', 'count', 'time', 'music'][i];
-  st[key] = (st[key] + dir + lens[i]) % lens[i];
+  const [key, , opts] = settingDefs()[i];
+  st[key] = ((st[key] || 0) + dir + opts.length) % opts.length;
   saveSettings(); renderSettings();
   if (key === 'music') Music.setVolume(MUSIC[st.music][1]);
+}
+
+/* ---------- Questions from the Dutch bank ---------- */
+const bankCache = {};
+async function bankFile(slug) {
+  if (!bankCache[slug]) {
+    bankCache[slug] = fetch(`/vragen/${slug}.json`).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    bankCache[slug].catch(() => delete bankCache[slug]);
+  }
+  return bankCache[slug];
+}
+function qid(slug, text) {
+  let h = 0; for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+  return slug + ':' + (h >>> 0).toString(36);
+}
+// Picks unplayed questions (remembered across games on this TV), easiest first so a quiz builds up.
+async function nlQuestions() {
+  const st = S.settings, amount = COUNTS[st.count];
+  const cats = st.ncat ? [NL_CATS[st.ncat]] : NL_CATS.slice(1);
+  const files = await Promise.all(cats.map(([slug]) => bankFile(slug)));
+  const all = [];
+  files.forEach((f, i) => f.items.forEach((r) => all.push({ slug: cats[i][0], cat: f.name, r, id: qid(cats[i][0], r[1]) })));
+  const level = { easy: 1, medium: 2, hard: 3 }[DIFFS[st.diff][0]];
+  let pool = level ? all.filter((x) => x.r[0] === level) : all;
+  let fellBack = false;
+  if (pool.length < amount) { pool = all; fellBack = !!level; }
+  let seen;
+  try { seen = new Set(JSON.parse(localStorage.getItem('qa_seen') || '[]')); } catch { seen = new Set(); }
+  let fresh = pool.filter((x) => !seen.has(x.id));
+  if (fresh.length < amount) { pool.forEach((x) => seen.delete(x.id)); fresh = pool; } // everything played: start over
+  let pick;
+  if (fellBack) {
+    // Not enough at the chosen level: all of those first, then the nearest level.
+    pick = shuffle(fresh.slice()).sort((x, y) => Math.abs(x.r[0] - level) - Math.abs(y.r[0] - level)).slice(0, amount);
+  } else if (st.ncat) pick = shuffle(fresh.slice()).slice(0, amount);
+  else {
+    // Mixed: spread over the categories instead of letting one dominate.
+    const by = {};
+    shuffle(fresh.slice()).forEach((x) => (by[x.slug] = by[x.slug] || []).push(x));
+    const order = shuffle(Object.keys(by));
+    pick = [];
+    for (let round = 0; pick.length < amount && order.some((k) => by[k].length); round++)
+      for (const k of order) if (pick.length < amount && by[k].length) pick.push(by[k].shift());
+  }
+  pick.sort((a, b) => a.r[0] - b.r[0]);
+  pick.forEach((x) => seen.add(x.id));
+  try { localStorage.setItem('qa_seen', JSON.stringify([...seen].slice(-3000))); } catch {}
+  return {
+    fellBack,
+    list: pick.map(({ cat, r }) => {
+      const [lvl, question, correct, ...wrong] = r;
+      let answers = shuffle([correct, ...wrong]);
+      if (answers.length === 2 && answers.some((x) => /^ja\b/i.test(x)) && answers.some((x) => /^nee\b/i.test(x)))
+        answers.sort((x) => (/^ja\b/i.test(x) ? -1 : 1)); // yes/no: always Ja first
+      return { question, answers, correctIdx: answers.indexOf(correct), kind: 'multiple', cat, diff: DIFF_NL[['', 'easy', 'medium', 'hard'][lvl]] || '' };
+    }),
+  };
 }
 
 /* ---------- Questions from Open Trivia DB ---------- */
@@ -377,9 +444,10 @@ async function startGame() {
   show('loading');
   sendAll({ type: 'lobby' });
   try {
-    const { list, fellBack } = await fetchQuestions();
+    const nl = S.settings.src === 0;
+    const { list, fellBack } = nl ? await nlQuestions() : await fetchQuestions();
     if (S.phase !== 'loading') return; // cancelled
-    S.questions = list.map(normalize);
+    S.questions = nl ? list : list.map(normalize);
     if (fellBack) toast('Te weinig vragen voor die keuze, dus een bredere mix');
     S.limitMs = TIMES[S.settings.time] * 1000;
     S.players.forEach((p) => { p.score = 0; p.streak = 0; p.last = null; });
@@ -571,7 +639,7 @@ function confetti() {
 function onOk() {
   switch (S.phase) {
     case 'lobby':
-      if (S.focus === 5) startGame(); else changeSetting(S.focus, 1);
+      if (S.focus === START) startGame(); else changeSetting(S.focus, 1);
       break;
     case 'error': startGame(); break;
     case 'question': reveal(); break; // host can close the round early
@@ -587,10 +655,10 @@ addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k) || isOk) e.preventDefault();
   if (isOk) { if (!e.repeat) onOk(); return; }
   if (S.phase !== 'lobby') return;
-  if (k === 'ArrowUp') { S.focus = (S.focus + 5) % 6; renderSettings(); }
-  else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % 6; renderSettings(); }
-  else if (k === 'ArrowLeft' && S.focus < 5) changeSetting(S.focus, -1);
-  else if (k === 'ArrowRight' && S.focus < 5) changeSetting(S.focus, 1);
+  if (k === 'ArrowUp') { S.focus = (S.focus + START) % (START + 1); renderSettings(); }
+  else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % (START + 1); renderSettings(); }
+  else if (k === 'ArrowLeft' && S.focus < START) changeSetting(S.focus, -1);
+  else if (k === 'ArrowRight' && S.focus < START) changeSetting(S.focus, 1);
 });
 
 // Mouse/touch support for testing in a desktop browser.

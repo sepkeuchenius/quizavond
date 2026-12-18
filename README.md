@@ -6,7 +6,9 @@ Kahoot-style trivia for the Google TV. The TV shows the questions; everyone answ
   the phone web app, relays game messages per room and proxies [Open Trivia DB](https://opentdb.com).
 - **TV app** (`android/`): a thin Android TV app that opens `https://quizavond.sep.dev/tv` full screen. Remote: ▲▼◀▶ + OK.
 - **Phones**: no app. Scan the QR code on the TV, or go to `quizavond.sep.dev` and type the 4-letter code.
-- Questions are in English (Open Trivia DB has no Dutch); the interface is Dutch.
+- Questions: by default Quizavond's own Dutch question bank (`web/vragen/`, ~500 questions in 10 categories). The TV
+  remembers which questions it has played and avoids repeats; a quiz goes from easy to hard. The *Vragen* setting can
+  switch to English questions from Open Trivia DB. The interface is Dutch.
 
 Each TV gets its own room code, which survives reloads and app restarts. Game state lives in the TV page,
 so a server restart ends a running game; the TV reconnects on its own and players rejoin with the code.
@@ -72,7 +74,8 @@ Set `PUBLIC_URL` to change the URL shown in the QR code.
 
 ## Files
 
-- `web/tv.html`, `web/tv.js`: TV screen and all game logic
+- `web/tv.html`, `web/tv.js`: TV screen and all game logic · `web/music.js`: synthesised background music
+- `web/vragen/<categorie>.json`: Dutch questions as `[level 1-3, question, correct, wrong…]` (3 wrong answers, or 1 for a two-way question)
 - `web/index.html`, `web/phone.js`: phone web app
 - `server/server.js`: static files, rooms + WebSocket relay, rate-limited Open Trivia DB proxy, `/healthz`
 - `helm/`: Kubernetes chart · `deploy/argocd-application.yaml`: gitops Application template
