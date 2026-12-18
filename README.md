@@ -2,10 +2,10 @@
 
 Kahoot-style trivia for the Google TV. The TV shows the questions; everyone answers on their phone.
 
-- **Server** (`server/`, `web/`): runs on the seppi cluster at **https://quiz.sep.dev**. It serves the TV screen and
+- **Server** (`server/`, `web/`): runs on the seppi cluster at **https://quizavond.sep.dev**. It serves the TV screen and
   the phone web app, relays game messages per room and proxies [Open Trivia DB](https://opentdb.com).
-- **TV app** (`android/`): a thin Android TV app that opens `https://quiz.sep.dev/tv` full screen. Remote: ▲▼◀▶ + OK.
-- **Phones**: no app. Scan the QR code on the TV, or go to `quiz.sep.dev` and type the 4-letter code.
+- **TV app** (`android/`): a thin Android TV app that opens `https://quizavond.sep.dev/tv` full screen. Remote: ▲▼◀▶ + OK.
+- **Phones**: no app. Scan the QR code on the TV, or go to `quizavond.sep.dev` and type the 4-letter code.
 - Questions are in English (Open Trivia DB has no Dutch); the interface is Dutch.
 
 Each TV gets its own room code, which survives reloads and app restarts. Game state lives in the TV page,
@@ -32,7 +32,7 @@ WebSocket timeouts, and a cert-manager `Certificate` from the `letsencrypt` Clus
    like you did for moneymap.
 2. Add the `GITOPS_DEPLOY_KEY` secret to the new repo: the private half of a deploy key with write access on
    `sepkeuchenius/gitops`, the same kind sepdev uses.
-3. DNS: point `quiz.sep.dev` at the ingress, the same way as `seerr.sep.dev`. Skip this if you have a wildcard.
+3. DNS: point `quizavond.sep.dev` at the ingress, the same way as `seerr.sep.dev`. Skip this if you have a wildcard.
 4. Re-run the *Build and promote* workflow if the first push ran before the secret existed.
 
 ## TV app
@@ -54,7 +54,7 @@ Install on the Google TV over Wi-Fi:
 
 ## How to play
 
-1. Open Quizavond on the TV. Players scan the QR code (or go to quiz.sep.dev and enter the code) and pick a name.
+1. Open Quizavond on the TV. Players scan the QR code (or go to quizavond.sep.dev and enter the code) and pick a name.
 2. Remote: ▲▼ pick a setting, ◀▶ change it (category, difficulty, number of questions, time). OK on *Start de quiz*.
 3. Correct answers score 1000 → 500 points depending on speed; three right in a row starts a streak bonus.
 4. OK skips ahead; Back twice stops the game.

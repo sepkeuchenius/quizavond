@@ -3,7 +3,7 @@
 //
 //   node server.js                 → http://localhost:8765/tv  (TV)   ·  http://localhost:8765/  (phones)
 //   MOCK=1 node server.js          → built-in sample questions instead of Open Trivia DB
-//   PUBLIC_URL=https://quiz.sep.dev → URL shown on the TV / in the QR code (default: the TV page's own origin)
+//   PUBLIC_URL=https://quizavond.sep.dev → URL shown on the TV / in the QR code (default: the TV page's own origin)
 'use strict';
 const http = require('http');
 const fs = require('fs');

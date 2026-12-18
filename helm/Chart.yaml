@@ -1,6 +1,6 @@
 apiVersion: v2
 name: quizavond
-description: Kahoot-style trivia for the Google TV. Phones join at quiz.sep.dev.
+description: Kahoot-style trivia for the Google TV. Phones join at quizavond.sep.dev.
 type: application
 version: 0.1.0
 appVersion: 0.1.0

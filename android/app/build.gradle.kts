@@ -14,7 +14,7 @@ android {
         versionCode = 1
         versionName = "1.1"
         // Where the game is hosted. Override for testing: ./gradlew assembleRelease -PgameUrl=http://192.168.2.10:8765
-        val gameUrl = (project.findProperty("gameUrl") as String?) ?: "https://quiz.sep.dev"
+        val gameUrl = (project.findProperty("gameUrl") as String?) ?: "https://quizavond.sep.dev"
         buildConfigField("String", "GAME_URL", "\"$gameUrl\"")
     }
 

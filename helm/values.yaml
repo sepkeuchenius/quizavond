@@ -5,4 +5,4 @@ imagePullPolicy: IfNotPresent
 imagePullSecrets:
   - ghcr-pull
 
-domain: quiz.sep.dev
+domain: quizavond.sep.dev
