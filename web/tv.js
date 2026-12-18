@@ -25,6 +25,7 @@ const CAT_NAME = Object.fromEntries(CATEGORIES.filter((c) => c[0]).map((c) => [c
 const DIFFS = [['', 'Gemengd'], ['easy', 'Makkelijk'], ['medium', 'Gemiddeld'], ['hard', 'Moeilijk']];
 const DIFF_NL = { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk' };
 const COUNTS = [5, 10, 15, 20, 30];
+const MUSIC = [['Aan', 0.5], ['Zacht', 0.2], ['Uit', 0]];
 const TIMES = [10, 15, 20, 30];
 const INTRO_MS = 3500;
 
@@ -32,8 +33,8 @@ const S = {
   phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
   players: new Map(), // token -> player
   conns: new Map(), // connId -> token
-  settings: load('qa_settings', { cat: 0, diff: 0, count: 1, time: 2 }),
-  focus: 4,
+  settings: load('qa_settings', { cat: 0, diff: 0, count: 1, time: 2, music: 0 }),
+  focus: 5,
   questions: [],
   qi: -1,
   qStart: 0,
@@ -79,10 +80,9 @@ function toast(msg) {
 }
 
 /* ---------- Sound (tiny synth, no assets) ---------- */
-let actx;
 function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, when = 0) {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const actx = getAudio();
     const o = actx.createOscillator(), g = actx.createGain();
     o.type = type; o.frequency.value = freq;
     const t0 = actx.currentTime + when;
@@ -199,6 +199,7 @@ function settingRows() {
     ['Moeilijkheid', DIFFS[st.diff][1]],
     ['Aantal vragen', COUNTS[st.count]],
     ['Tijd per vraag', TIMES[st.time] + ' sec'],
+    ['Muziek', MUSIC[st.music][0]],
   ];
 }
 function renderSettings() {
@@ -206,7 +207,7 @@ function renderSettings() {
     `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span>${k}</span><span class="val"><span class="arrow">◀</span>${esc(v)}<span class="arrow">▶</span></span></div>`).join('');
   const ready = connectedPlayers().length > 0;
   $('#settings').innerHTML = rows +
-    `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === 4 ? 'focus' : ''}" data-i="4">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
+    `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === 5 ? 'focus' : ''}" data-i="5">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
 }
 function renderPlayers() {
   const list = [...S.players.values()];
@@ -240,6 +241,7 @@ function toLobby() {
     else { p.score = 0; p.streak = 0; p.last = null; }
   }
   show('lobby');
+  Music.play('lobby');
   renderPlayers();
   renderJoinInfo();
   sendAll({ type: 'lobby' });
@@ -247,10 +249,11 @@ function toLobby() {
 
 function changeSetting(i, dir) {
   const st = S.settings;
-  const lens = [CATEGORIES.length, DIFFS.length, COUNTS.length, TIMES.length];
-  const key = ['cat', 'diff', 'count', 'time'][i];
+  const lens = [CATEGORIES.length, DIFFS.length, COUNTS.length, TIMES.length, MUSIC.length];
+  const key = ['cat', 'diff', 'count', 'time', 'music'][i];
   st[key] = (st[key] + dir + lens[i]) % lens[i];
   saveSettings(); renderSettings();
+  if (key === 'music') Music.setVolume(MUSIC[st.music][1]);
 }
 
 /* ---------- Questions from Open Trivia DB ---------- */
@@ -354,6 +357,7 @@ async function startGame() {
     $('#errorSub').textContent = /HTTP|fetch|Failed|network/i.test(e.message)
       ? 'Controleer of de tv verbinding heeft met internet.' : e.message;
     show('error');
+    Music.stop();
   }
 }
 
@@ -382,6 +386,7 @@ function nextQuestion() {
   $('#answeredNum').textContent = '0';
   setTimer(S.limitMs);
   show('question');
+  Music.play('question'); Music.hurry(false);
   sendAll({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
   S.advanceTimer = setTimeout(openAnswers, INTRO_MS);
 }
@@ -398,7 +403,7 @@ function openAnswers() {
     const left = Math.max(0, S.limitMs - (performance.now() - S.qStart));
     setTimer(left);
     const sec = Math.ceil(left / 1000);
-    if (sec !== lastSec && sec <= 5 && sec > 0) sfx.tick();
+    if (sec !== lastSec && sec <= 5 && sec > 0) { sfx.tick(); Music.hurry(true); }
     lastSec = sec;
     if (left <= 0) reveal();
   }, 100);
@@ -457,6 +462,7 @@ function reveal() {
     a.querySelector('.count').textContent = counts[i];
   });
   setTimer(0);
+  Music.stop(0.25);
   sfx.reveal();
   sendAll((p) => resultPayload(p));
   S.advanceTimer = setTimeout(showScores, 5000);
@@ -488,6 +494,7 @@ function showScores() {
       <span class="delta">${p.last && p.last.points ? '+' + p.last.points : ''}</span>
       <span class="sc">${p.score}</span></div>`).join('');
   show('scores');
+  Music.play('scores');
   S.advanceTimer = setTimeout(nextQuestion, 6000);
 }
 
@@ -506,6 +513,7 @@ function showFinal() {
   $('#rest').textContent = rest.map((p, i) => `${i + 4}. ${p.name} (${p.score})`).join('   ·   ');
   show('final');
   sfx.win();
+  setTimeout(() => { if (S.phase === 'final') Music.play('final'); }, 1100);
   confetti();
   sendAll((p) => finalPayload(p));
 }
@@ -528,7 +536,7 @@ function confetti() {
 function onOk() {
   switch (S.phase) {
     case 'lobby':
-      if (S.focus === 4) startGame(); else changeSetting(S.focus, 1);
+      if (S.focus === 5) startGame(); else changeSetting(S.focus, 1);
       break;
     case 'error': startGame(); break;
     case 'question': reveal(); break; // host can close the round early
@@ -544,10 +552,10 @@ addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k) || isOk) e.preventDefault();
   if (isOk) { if (!e.repeat) onOk(); return; }
   if (S.phase !== 'lobby') return;
-  if (k === 'ArrowUp') { S.focus = (S.focus + 4) % 5; renderSettings(); }
-  else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % 5; renderSettings(); }
-  else if (k === 'ArrowLeft' && S.focus < 4) changeSetting(S.focus, -1);
-  else if (k === 'ArrowRight' && S.focus < 4) changeSetting(S.focus, 1);
+  if (k === 'ArrowUp') { S.focus = (S.focus + 5) % 6; renderSettings(); }
+  else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % 6; renderSettings(); }
+  else if (k === 'ArrowLeft' && S.focus < 5) changeSetting(S.focus, -1);
+  else if (k === 'ArrowRight' && S.focus < 5) changeSetting(S.focus, 1);
 });
 
 // Mouse/touch support for testing in a desktop browser.
@@ -571,6 +579,7 @@ if (!/[?&]app=1/.test(location.search)) addEventListener('keydown', (e) => { if 
 
 /* ---------- Boot ---------- */
 fit();
+Music.setVolume(MUSIC[S.settings.music] ? MUSIC[S.settings.music][1] : 0.5);
 fetch('/api/config').then((r) => r.json()).then((c) => { S.publicUrl = c.publicUrl; renderJoinInfo(); }).catch(() => {});
 connect();
 toLobby();
