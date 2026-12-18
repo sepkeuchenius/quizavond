@@ -52,14 +52,21 @@ function load(k, d) { try { return Object.assign({}, d, JSON.parse(localStorage.
 function saveSettings() { try { localStorage.setItem('qa_settings', JSON.stringify(S.settings)); } catch {} }
 
 /* ---------- Stage scaling (design at 1920×1080) ---------- */
+// Measure <html> (100% × 100%) rather than innerWidth/innerHeight: Android TV's WebView can report
+// innerWidth in device pixels during startup and then never fire 'resize', leaving the stage at 2× size.
 function fit() {
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const root = document.documentElement;
+  const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
+  if (!w || !h) return;
+  const s = Math.min(w / 1920, h / 1080);
   const st = $('#stage');
   st.style.transform = `scale(${s})`;
-  st.style.left = (innerWidth - 1920 * s) / 2 + 'px';
-  st.style.top = (innerHeight - 1080 * s) / 2 + 'px';
+  st.style.left = (w - 1920 * s) / 2 + 'px';
+  st.style.top = (h - 1080 * s) / 2 + 'px';
 }
 addEventListener('resize', fit);
+addEventListener('load', fit);
+if (window.ResizeObserver) new ResizeObserver(fit).observe(document.documentElement);
 
 function show(id) {
   document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('on', el.id === id));
