@@ -1,0 +1,600 @@
+{
+"name": "Vogels herkennen",
+"type": "bird",
+"items": [
+[
+1,
+"/vogels/turdus-merula.jpg",
+"Merel",
+"Blackbird"
+],
+[
+1,
+"/vogels/passer-domesticus.jpg",
+"Huismus",
+"House Sparrow"
+],
+[
+1,
+"/vogels/parus-major.jpg",
+"Koolmees",
+"Great Tit"
+],
+[
+1,
+"/vogels/cyanistes-caeruleus.jpg",
+"Pimpelmees",
+"Eurasian Blue Tit"
+],
+[
+1,
+"/vogels/erithacus-rubecula.jpg",
+"Roodborst",
+"European Robin"
+],
+[
+1,
+"/vogels/pica-pica.jpg",
+"Ekster",
+"Eurasian Magpie"
+],
+[
+1,
+"/vogels/corvus-corone.jpg",
+"Zwarte kraai",
+"Carrion Crow"
+],
+[
+1,
+"/vogels/columba-palumbus.jpg",
+"Houtduif",
+"Common Wood Pigeon"
+],
+[
+1,
+"/vogels/sturnus-vulgaris.jpg",
+"Spreeuw",
+"Common Starling"
+],
+[
+1,
+"/vogels/anas-platyrhynchos.jpg",
+"Wilde eend",
+"Mallard"
+],
+[
+1,
+"/vogels/cygnus-olor.jpg",
+"Knobbelzwaan",
+"Mute Swan"
+],
+[
+1,
+"/vogels/ardea-cinerea.jpg",
+"Blauwe reiger",
+"Grey Heron"
+],
+[
+1,
+"/vogels/ciconia-ciconia.jpg",
+"Ooievaar",
+"White Stork"
+],
+[
+1,
+"/vogels/fulica-atra.jpg",
+"Meerkoet",
+"Common Coot"
+],
+[
+1,
+"/vogels/larus-argentatus.jpg",
+"Zilvermeeuw",
+"European Herring Gull"
+],
+[
+1,
+"/vogels/haematopus-ostralegus.jpg",
+"Scholekster",
+"Eurasian Oystercatcher"
+],
+[
+1,
+"/vogels/alcedo-atthis.jpg",
+"IJsvogel",
+"Common Kingfisher"
+],
+[
+1,
+"/vogels/tyto-alba.jpg",
+"Kerkuil",
+"Western Barn Owl"
+],
+[
+1,
+"/vogels/phoenicopterus-roseus.jpg",
+"Flamingo",
+"Greater Flamingo"
+],
+[
+1,
+"/vogels/pavo-cristatus.jpg",
+"Pauw",
+"Peacock"
+],
+[
+1,
+"/vogels/aptenodytes-forsteri.jpg",
+"Keizerspinguïn",
+"Emperor Penguin"
+],
+[
+1,
+"/vogels/struthio-camelus.jpg",
+"Struisvogel",
+"Ostrich"
+],
+[
+1,
+"/vogels/buteo-buteo.jpg",
+"Buizerd",
+"Common Buzzard"
+],
+[
+1,
+"/vogels/psittacula-krameri.jpg",
+"Halsbandparkiet",
+"Rose-ringed Parakeet"
+],
+[
+1,
+"/vogels/fratercula-arctica.jpg",
+"Papegaaiduiker",
+"Atlantic Puffin"
+],
+[
+1,
+"/vogels/pelecanus-onocrotalus.jpg",
+"Roze pelikaan",
+"Great White Pelican"
+],
+[
+2,
+"/vogels/fringilla-coelebs.jpg",
+"Vink",
+"Eurasian Chaffinch"
+],
+[
+2,
+"/vogels/carduelis-carduelis.jpg",
+"Putter",
+"European Goldfinch"
+],
+[
+2,
+"/vogels/pyrrhula-pyrrhula.jpg",
+"Goudvink",
+"Eurasian Bullfinch"
+],
+[
+2,
+"/vogels/troglodytes-troglodytes.jpg",
+"Winterkoning",
+"Wren"
+],
+[
+2,
+"/vogels/aegithalos-caudatus.jpg",
+"Staartmees",
+"Long-tailed Tit"
+],
+[
+2,
+"/vogels/garrulus-glandarius.jpg",
+"Vlaamse gaai",
+"Eurasian Jay"
+],
+[
+2,
+"/vogels/dendrocopos-major.jpg",
+"Grote bonte specht",
+"Great Spotted Woodpecker"
+],
+[
+2,
+"/vogels/picus-viridis.jpg",
+"Groene specht",
+"European Green Woodpecker"
+],
+[
+2,
+"/vogels/hirundo-rustica.jpg",
+"Boerenzwaluw",
+"Barn Swallow"
+],
+[
+2,
+"/vogels/apus-apus.jpg",
+"Gierzwaluw",
+"Common Swift"
+],
+[
+2,
+"/vogels/vanellus-vanellus.jpg",
+"Kievit",
+"Northern Lapwing"
+],
+[
+2,
+"/vogels/limosa-limosa.jpg",
+"Grutto",
+"Black-tailed Godwit"
+],
+[
+2,
+"/vogels/gallinula-chloropus.jpg",
+"Waterhoen",
+"Common Moorhen"
+],
+[
+2,
+"/vogels/podiceps-cristatus.jpg",
+"Fuut",
+"Great Crested Grebe"
+],
+[
+2,
+"/vogels/phalacrocorax-carbo.jpg",
+"Aalscholver",
+"Great Cormorant"
+],
+[
+2,
+"/vogels/branta-leucopsis.jpg",
+"Brandgans",
+"Barnacle Goose"
+],
+[
+2,
+"/vogels/anser-anser.jpg",
+"Grauwe gans",
+"Greylag Goose"
+],
+[
+2,
+"/vogels/platalea-leucorodia.jpg",
+"Lepelaar",
+"Eurasian Spoonbill"
+],
+[
+2,
+"/vogels/falco-tinnunculus.jpg",
+"Torenvalk",
+"Common Kestrel"
+],
+[
+2,
+"/vogels/accipiter-nisus.jpg",
+"Sperwer",
+"Eurasian Sparrowhawk"
+],
+[
+2,
+"/vogels/strix-aluco.jpg",
+"Bosuil",
+"Tawny Owl"
+],
+[
+2,
+"/vogels/asio-otus.jpg",
+"Ransuil",
+"Long-eared Owl"
+],
+[
+2,
+"/vogels/cuculus-canorus.jpg",
+"Koekoek",
+"Common Cuckoo"
+],
+[
+2,
+"/vogels/corvus-monedula.jpg",
+"Kauw",
+"Eurasian Jackdaw"
+],
+[
+2,
+"/vogels/motacilla-alba.jpg",
+"Witte kwikstaart",
+"White Wagtail"
+],
+[
+2,
+"/vogels/phasianus-colchicus.jpg",
+"Fazant",
+"Common Pheasant"
+],
+[
+2,
+"/vogels/haliaeetus-albicilla.jpg",
+"Zeearend",
+"White-tailed Eagle"
+],
+[
+2,
+"/vogels/aquila-chrysaetos.jpg",
+"Steenarend",
+"Golden Eagle"
+],
+[
+2,
+"/vogels/grus-grus.jpg",
+"Kraanvogel",
+"Common Crane"
+],
+[
+2,
+"/vogels/turdus-philomelos.jpg",
+"Zanglijster",
+"Song Thrush"
+],
+[
+2,
+"/vogels/sitta-europaea.jpg",
+"Boomklever",
+"Eurasian Nuthatch"
+],
+[
+2,
+"/vogels/chroicocephalus-ridibundus.jpg",
+"Kokmeeuw",
+"Black-headed Gull"
+],
+[
+2,
+"/vogels/aix-galericulata.jpg",
+"Mandarijneend",
+"Mandarin Duck"
+],
+[
+2,
+"/vogels/recurvirostra-avosetta.jpg",
+"Kluut",
+"Pied Avocet"
+],
+[
+2,
+"/vogels/somateria-mollissima.jpg",
+"Eider",
+"Common Eider"
+],
+[
+2,
+"/vogels/tadorna-tadorna.jpg",
+"Bergeend",
+"Common Shelduck"
+],
+[
+3,
+"/vogels/oriolus-oriolus.jpg",
+"Wielewaal",
+"Eurasian Golden Oriole"
+],
+[
+3,
+"/vogels/upupa-epops.jpg",
+"Hop",
+"Eurasian Hoopoe"
+],
+[
+3,
+"/vogels/merops-apiaster.jpg",
+"Bijeneter",
+"European Bee-eater"
+],
+[
+3,
+"/vogels/coracias-garrulus.jpg",
+"Scharrelaar",
+"European Roller"
+],
+[
+3,
+"/vogels/bombycilla-garrulus.jpg",
+"Pestvogel",
+"Bohemian Waxwing"
+],
+[
+3,
+"/vogels/loxia-curvirostra.jpg",
+"Kruisbek",
+"Red Crossbill"
+],
+[
+3,
+"/vogels/certhia-brachydactyla.jpg",
+"Boomkruiper",
+"Short-toed Treecreeper"
+],
+[
+3,
+"/vogels/regulus-regulus.jpg",
+"Goudhaan",
+"Goldcrest"
+],
+[
+3,
+"/vogels/luscinia-megarhynchos.jpg",
+"Nachtegaal",
+"Common Nightingale"
+],
+[
+3,
+"/vogels/phoenicurus-ochruros.jpg",
+"Zwarte roodstaart",
+"Black Redstart"
+],
+[
+3,
+"/vogels/saxicola-rubicola.jpg",
+"Roodborsttapuit",
+"European Stonechat"
+],
+[
+3,
+"/vogels/emberiza-citrinella.jpg",
+"Geelgors",
+"Yellowhammer"
+],
+[
+3,
+"/vogels/alauda-arvensis.jpg",
+"Veldleeuwerik",
+"Eurasian Skylark"
+],
+[
+3,
+"/vogels/panurus-biarmicus.jpg",
+"Baardman",
+"Bearded Reedling"
+],
+[
+3,
+"/vogels/botaurus-stellaris.jpg",
+"Roerdomp",
+"Eurasian Bittern"
+],
+[
+3,
+"/vogels/egretta-garzetta.jpg",
+"Kleine zilverreiger",
+"Little Egret"
+],
+[
+3,
+"/vogels/ardea-alba.jpg",
+"Grote zilverreiger",
+"Great Egret"
+],
+[
+3,
+"/vogels/pandion-haliaetus.jpg",
+"Visarend",
+"Osprey"
+],
+[
+3,
+"/vogels/circus-aeruginosus.jpg",
+"Bruine kiekendief",
+"Western Marsh Harrier"
+],
+[
+3,
+"/vogels/milvus-milvus.jpg",
+"Rode wouw",
+"Red Kite"
+],
+[
+3,
+"/vogels/falco-peregrinus.jpg",
+"Slechtvalk",
+"Peregrine Falcon"
+],
+[
+3,
+"/vogels/athene-noctua.jpg",
+"Steenuil",
+"Little Owl"
+],
+[
+3,
+"/vogels/numenius-arquata.jpg",
+"Wulp",
+"Eurasian Curlew"
+],
+[
+3,
+"/vogels/calidris-alba.jpg",
+"Drieteenstrandloper",
+"Sanderling"
+],
+[
+3,
+"/vogels/sterna-hirundo.jpg",
+"Visdief",
+"Common Tern"
+],
+[
+3,
+"/vogels/morus-bassanus.jpg",
+"Jan-van-gent",
+"Northern Gannet"
+],
+[
+3,
+"/vogels/tringa-totanus.jpg",
+"Tureluur",
+"Common Redshank"
+],
+[
+3,
+"/vogels/dryocopus-martius.jpg",
+"Zwarte specht",
+"Black Woodpecker"
+],
+[
+3,
+"/vogels/mergus-merganser.jpg",
+"Grote zaagbek",
+"Common Merganser"
+],
+[
+3,
+"/vogels/bucephala-clangula.jpg",
+"Brilduiker",
+"Common Goldeneye"
+],
+[
+3,
+"/vogels/anas-crecca.jpg",
+"Wintertaling",
+"Eurasian Teal"
+],
+[
+3,
+"/vogels/aythya-fuligula.jpg",
+"Kuifeend",
+"Tufted Duck"
+],
+[
+3,
+"/vogels/prunella-modularis.jpg",
+"Heggenmus",
+"Dunnock"
+],
+[
+3,
+"/vogels/periparus-ater.jpg",
+"Zwarte mees",
+"Coal Tit"
+],
+[
+3,
+"/vogels/lophophanes-cristatus.jpg",
+"Kuifmees",
+"European Crested Tit"
+],
+[
+3,
+"/vogels/coccothraustes-coccothraustes.jpg",
+"Appelvink",
+"Hawfinch"
+],
+[
+3,
+"/vogels/lanius-collurio.jpg",
+"Grauwe klauwier",
+"Red-backed Shrike"
+]
+]
+}

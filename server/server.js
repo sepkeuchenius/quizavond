@@ -19,7 +19,7 @@ const MAX_ROOMS = +process.env.MAX_ROOMS || 100;
 const ROOM_TTL_MS = 15 * 60 * 1000; // keep a room this long after its TV disconnects
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O: easy to read off a TV
 const OTDB_FILES = new Set(['api.php', 'api_token.php', 'api_category.php', 'api_count.php']);
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8' };
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
@@ -46,8 +46,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' || /^\/[A-Za-z]{4}\/?$/.test(p)) return file(res, 'index.html'); // /ABCD → phone page for room ABCD
     const bank = p.match(/^\/vragen\/([a-z-]+)\.json$/); // Dutch question bank: one file per category
     if (bank) return file(res, path.join('vragen', bank[1].replace(/[^a-z-]/g, '') + '.json'));
-    const img = p.match(/^\/(logos|vlaggen)\/([a-z0-9-]+)\.png$/); // self-hosted logo and flag images
-    if (img) return file(res, path.join(img[1], img[2] + '.png'));
+    const img = p.match(/^\/(logos|vlaggen|vogels)\/([a-z0-9-]+)\.(png|jpg)$/); // self-hosted logo, flag and bird images
+    if (img) return file(res, path.join(img[1], img[2] + '.' + img[3]));
     const name = decodeURIComponent(p).replace(/^\/+/, '');
     if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return send(res, 404, 'text/plain', 'Not found');
     return file(res, name);

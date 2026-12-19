@@ -34,8 +34,10 @@ const NL_CATS = [
   ['eten', 'Eten & drinken'], ['taal', 'Taal & boeken'],
   ['@media', 'Beeld & geluid (mix)'], ['nummers-nl', 'Raad het nummer: NL'], ['nummers-hits', 'Raad het nummer: hits'],
   ['albums', 'Raad de albumhoes'], ['logos', 'Raad het logo'], ['vlaggen', 'Raad het land'],
+  ['vogels', 'Vogels herkennen'], ['birds', 'Birds (English names)'],
 ];
-const MEDIA_SLUGS = ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen'];
+const MEDIA_SLUGS = ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen', 'vogels'];
+const BANK_FILE = { birds: 'vogels' }; // same photos, English names
 const TIMES = [10, 15, 20, 30];
 const INTRO_MS = 3500;
 
@@ -309,7 +311,7 @@ function changeSetting(i, dir) {
 const bankCache = {};
 async function bankFile(slug) {
   if (!bankCache[slug]) {
-    bankCache[slug] = fetch(`/vragen/${slug}.json`).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    bankCache[slug] = fetch(`/vragen/${BANK_FILE[slug] || slug}.json`).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     bankCache[slug].catch(() => delete bankCache[slug]);
   }
   return bankCache[slug];
@@ -322,7 +324,7 @@ function qid(slug, text) {
 async function nlQuestions() {
   const st = S.settings, amount = COUNTS[st.count];
   const chosen = NL_CATS[st.ncat] || NL_CATS[0];
-  const slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] ? [chosen[0]] : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@');
+  const slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] ? [chosen[0]] : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@' && !BANK_FILE[x]);
   const files = await Promise.all(slugs.map((slug) => bankFile(slug)));
   const all = [];
   files.forEach((f, i) => f.items.forEach((r) => all.push({ slug: slugs[i], file: f, r, id: qid(slugs[i], String(r[1]) + r[2]) })));
@@ -399,6 +401,11 @@ function makeQuestion(x) {
     case 'album': {
       const label = (q) => q[3];
       return build('Van wie is dit album?', r[3], distractors(x, label), { media: { kind: 'album', src: r[1] }, after: `${r[2]} – ${r[3]}` });
+    }
+    case 'bird': {
+      const en = x.slug === 'birds', label = (q) => (en ? q[3] : q[2]);
+      return build(en ? 'Which bird is this?' : 'Welke vogel is dit?', label(r), distractors(x, label),
+        { cat: en ? 'Birds' : file.name, media: { kind: 'bird', src: r[1] }, after: en ? `${r[3]} (${r[2]})` : `${r[2]} (${r[3]})` });
     }
     case 'song': {
       const label = (q) => `${q[2]} – ${q[3]}`;
