@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QueGenius · Quiz maken</title>
 <style>
-  :root { --bg1: #120b2e; --bg2: #2b1468; --ink: #fff; --muted: #b9b0e0; --accent: #ffb020; --panel: rgba(255,255,255,.08); --ok: #2fa84f; --bad: #e5484d; }
+  :root { --bg1: #0b1020; --bg2: #1d2a4d; --ink: #f6eedb; --muted: #c2b697; --accent: #e0ad4c; --panel: rgba(255,255,255,.08); --ok: #2a9461; --bad: #c4394a; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: 'Cinzel', Georgia, serif; color: var(--ink); min-height: 100vh;
          background: radial-gradient(1000px 700px at 50% -10%, var(--bg2), var(--bg1)) fixed; }
@@ -20,10 +20,10 @@
   input[type=text] { width: 100%; border-radius: 10px; border: 2px solid rgba(255,255,255,.15); background: rgba(0,0,0,.25); color: var(--ink); font: inherit; padding: 10px 12px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
   button, .btn { border: 0; border-radius: 12px; padding: 11px 18px; font: inherit; font-weight: 800; cursor: pointer; background: rgba(255,255,255,.14); color: var(--ink); text-decoration: none; }
-  button.primary { background: var(--accent); color: #23104d; }
+  button.primary { background: var(--accent); color: #1f1606; }
   button:disabled { opacity: .45; cursor: default; }
   .msg { margin-top: 12px; padding: 12px 14px; border-radius: 12px; display: none; white-space: pre-wrap; line-height: 1.45; }
-  .msg.on { display: block; } .msg.ok { background: rgba(47,168,79,.25); } .msg.bad { background: rgba(229,72,77,.25); }
+  .msg.on { display: block; } .msg.ok { background: rgba(42,148,97,.25); } .msg.bad { background: rgba(196,57,74,.25); }
   .prompt { font: 14px/1.5 ui-monospace, Menlo, monospace; background: rgba(0,0,0,.3); border-radius: 12px; padding: 12px; color: #eee; white-space: pre-wrap; }
   .q { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.08); }
   .q:first-child { border-top: 0; }
