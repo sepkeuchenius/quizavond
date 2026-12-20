@@ -44,6 +44,24 @@ const NL_CATS = [
   ['reptielen', 'Dieren: reptielen & amfibieën'], ['@dieren', 'Dieren (mix, met vogels)'],
   ['@feest', 'Feestmix (alle soorten)'],
 ];
+// Category picker: sections of the full-screen grid, and an icon per category.
+const NL_GROUPS = [
+  ['Algemeen', ['', 'nederland', 'geschiedenis', 'aardrijkskunde', 'sport', 'muziek', 'filmtv', 'wetenschap', 'natuur', 'eten', 'taal']],
+  ['Beeld & geluid', ['@media', 'nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen']],
+  ['Dieren', ['@dieren', 'zoogdieren', 'insecten', 'zeedieren', 'reptielen', 'vogels', 'vogels-lijken', 'birds', 'birds-alike']],
+  ['Andere spelletjes', ['@feest', 'schatten', 'volgorde', 'waarniet', 'wie']],
+];
+const CAT_ICON = {
+  '': '🎲', nederland: '🇳🇱', geschiedenis: '🏰', aardrijkskunde: '🌍', sport: '⚽', muziek: '🎸', filmtv: '🎬', wetenschap: '🔬',
+  natuur: '🌳', eten: '🍕', taal: '📚', '@media': '🎞️', 'nummers-nl': '🎤', 'nummers-hits': '🎧', albums: '💿', logos: '🏷️', vlaggen: '🚩',
+  '@dieren': '🐾', zoogdieren: '🦁', insecten: '🦋', zeedieren: '🐠', reptielen: '🦎', vogels: '🐦', 'vogels-lijken': '🔍', birds: '🇬🇧',
+  'birds-alike': '🔎', '@feest': '🎉', schatten: '🤔', volgorde: '🔢', waarniet: '⚡', wie: '👉',
+};
+// Shorter tile labels where the list name needs context the section heading already gives.
+const TILE_NAME = { zoogdieren: 'Zoogdieren', insecten: 'Insecten & spinnen', zeedieren: 'Zee & vissen', reptielen: 'Reptielen & amfibieën',
+  '@dieren': 'Alle dieren (mix)', '@media': 'Alles (mix)', '@feest': 'Feestmix (alles)', 'nummers-nl': 'Nederlandse nummers', 'nummers-hits': 'Hits',
+  albums: 'Albumhoezen', logos: "Logo's", vlaggen: 'Vlaggen', vogels: 'Vogels', 'vogels-lijken': 'Vogels die op elkaar lijken',
+  birds: 'Birds (English)', 'birds-alike': 'Look-alike birds (EN)', waarniet: 'Waar of niet waar' };
 const MEDIA_SLUGS = ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen', 'vogels'];
 const BANK_FILE = { birds: 'vogels', 'vogels-lijken': 'vogels', 'birds-alike': 'vogels' }; // same photos, other names/options
 const ALIKE = { 'vogels-lijken': 1, 'birds-alike': 1 }; // wrong answers come from the same bird group
@@ -290,7 +308,7 @@ const START = 9; // index of the start button = number of setting rows
 function renderSettings() {
   const st = S.settings;
   const rows = settingDefs().map(([key, label, opts], i) =>
-    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span>${label}</span><span class="val"><span class="arrow">◀</span>${esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span></span></div>`).join('');
+    `<div class="row ${S.focus === i ? 'focus' : ''} ${key === 'ncat' || key === 'cat' ? 'catrow' : ''}" data-i="${i}"><span>${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' ? (CAT_ICON[(NL_CATS[st.ncat] || NL_CATS[0])[0]] || '') + ' ' : ''}${esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span>${key === 'ncat' || key === 'cat' ? '<span class="okhint">OK = lijst</span>' : ''}</span></div>`).join('');
   const ready = connectedPlayers().length > 0;
   $('#settings').innerHTML = rows +
     `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === START ? 'focus' : ''}" data-i="${START}">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
@@ -319,6 +337,7 @@ function renderJoinInfo() {
 }
 
 function toLobby() {
+  closePicker(false);
   unpauseQuietly();
   clearTimers();
   stopClip();
@@ -335,6 +354,51 @@ function toLobby() {
   renderPlayers();
   renderJoinInfo();
   sendAll({ type: 'lobby' });
+}
+
+/* ---------- Category picker (OK on the Categorie row) ---------- */
+function catGroups() {
+  if (S.settings.src !== 0) return [['Open Trivia DB (Engels)', CATEGORIES.map((c, i) => ({ i, name: c[1], icon: i ? '❓' : '🎲' }))]];
+  return NL_GROUPS.map(([title, slugs]) => [title, slugs.map((slug) => {
+    const i = NL_CATS.findIndex((c) => c[0] === slug);
+    return { i, name: TILE_NAME[slug] || NL_CATS[i][1], icon: CAT_ICON[slug] || '❓' };
+  }).filter((t) => t.i >= 0)]);
+}
+function openPicker() {
+  const key = S.settings.src === 0 ? 'ncat' : 'cat';
+  S.picker = { key, sel: S.settings[key] || 0 };
+  $('#picker').innerHTML = `<div class="pk-title">Kies een categorie</div>` + catGroups().map(([title, tiles]) =>
+    `<div class="pk-group"><div class="pk-head">${esc(title)}</div><div class="pk-grid">${tiles.map((t) =>
+      `<div class="pk-tile" data-i="${t.i}"><span class="pk-ic">${t.icon}</span><span class="pk-nm">${esc(t.name)}</span></div>`).join('')}</div></div>`).join('') +
+    `<div class="pk-hint"><b>◀▲▼▶</b> kiezen &nbsp;·&nbsp; <b>OK</b> kies &nbsp;·&nbsp; <b>Terug</b> annuleren</div>`;
+  $('#picker').classList.add('on');
+  pickerFocus();
+}
+function pickerFocus() {
+  $('#picker').querySelectorAll('.pk-tile').forEach((el) => el.classList.toggle('focus', +el.dataset.i === S.picker.sel));
+}
+function closePicker(choose) {
+  if (!S.picker) return;
+  if (choose) { S.settings[S.picker.key] = S.picker.sel; saveSettings(); }
+  S.picker = null;
+  $('#picker').classList.remove('on');
+  renderSettings();
+}
+// Move to the nearest tile in the arrow's direction (by position on screen, so it works across sections).
+function pickerMove(dx, dy) {
+  const tiles = [...$('#picker').querySelectorAll('.pk-tile')];
+  const cur = tiles.find((el) => +el.dataset.i === S.picker.sel) || tiles[0];
+  const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+  let best = null, bestD = Infinity;
+  for (const el of tiles) {
+    if (el === cur) continue;
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+    const along = dx ? x * dx : y * dy, across = dx ? Math.abs(y) : Math.abs(x);
+    if (along <= 1) continue;
+    const d = along + across * (dy ? 3 : 4); // prefer staying in the same row/column
+    if (d < bestD) { bestD = d; best = el; }
+  }
+  if (best) { S.picker.sel = +best.dataset.i; pickerFocus(); }
 }
 
 function changeSetting(i, dir) {
@@ -1182,7 +1246,10 @@ function onOk() {
   if (S.paused) return resumeGame();
   switch (S.phase) {
     case 'lobby':
-      if (S.focus === START) startGame(); else changeSetting(S.focus, 1);
+      if (S.picker) closePicker(true);
+      else if (S.focus === START) startGame();
+      else if (settingDefs()[S.focus][1] === 'Categorie') openPicker();
+      else changeSetting(S.focus, 1);
       break;
     case 'error': startGame(); break;
     case 'question': reveal(); break; // host can close the round early
@@ -1203,6 +1270,11 @@ addEventListener('keydown', (e) => {
     if (!e.repeat && (playPause || k === 'ArrowUp' || k === 'ArrowDown')) { e.preventDefault(); if (S.paused) resumeGame(); else pauseGame(); }
     return;
   }
+  if (S.picker) {
+    const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
+    if (d) pickerMove(...d);
+    return;
+  }
   if (k === 'ArrowUp') { S.focus = (S.focus + START) % (START + 1); renderSettings(); }
   else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % (START + 1); renderSettings(); }
   else if (k === 'ArrowLeft' && S.focus < START) changeSetting(S.focus, -1);
@@ -1210,6 +1282,10 @@ addEventListener('keydown', (e) => {
 });
 
 // Mouse/touch support for testing in a desktop browser.
+$('#picker').addEventListener('click', (e) => {
+  const t = e.target.closest('.pk-tile'); if (!t || !S.picker) return;
+  S.picker.sel = +t.dataset.i; closePicker(true);
+});
 $('#settings').addEventListener('click', (e) => {
   const row = e.target.closest('.row'); if (!row) return;
   S.focus = +row.dataset.i; onOk();
@@ -1217,6 +1293,7 @@ $('#settings').addEventListener('click', (e) => {
 
 /* Called by the Android app when Back is pressed. Return true if handled. */
 window.tvBack = function () {
+  if (S.picker) { closePicker(false); return true; }
   if (S.phase === 'lobby') return false;
   if (S.phase === 'error' || S.phase === 'final') { toLobby(); return true; }
   if (S.backArmed) { S.backArmed = false; toLobby(); return true; }
