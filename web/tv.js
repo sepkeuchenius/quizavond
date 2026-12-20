@@ -353,7 +353,7 @@ function renderSettings() {
   START = settingDefs().length;
   if (wasStart || S.focus > START) S.focus = START;
   const rows = settingDefs().map(([key, label, opts], i) =>
-    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span class="lbl">${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' || key === 'cat' || key === 'market' ? catLabel() : esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span><span class="okhint">OK</span></span></div>`).join('');
+    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span class="lbl">${label}</span><span class="val">${key === 'ncat' || key === 'cat' || key === 'market' ? catLabel() : esc(opts[st[key]] ?? opts[0])}<span class="okhint">OK</span></span></div>`).join('');
   const ready = connectedPlayers().length > 0, half = Math.ceil(START / 2);
   // Two columns of compact cards, filled top-to-bottom: ▲▼ walks down the left column, then the right.
   $('#settings').style.gridTemplateRows = `repeat(${half}, auto) auto`;
@@ -448,8 +448,9 @@ const tileName = (slug) => TILE_NAME[slug] || (NL_CATS[catIdx(slug)] || [, slug]
 async function loadMarket() {
   try {
     const j = await (await fetch('/api/market', { cache: 'no-store' })).json();
-    S.market = j.quizzes || [];
-  } catch { S.market = S.market || []; }
+    if (!j.quizzes) throw new Error('unavailable');
+    S.market = j.quizzes; S.marketDown = false;
+  } catch { S.market = S.market || []; S.marketDown = true; }
   const keep = new Set(S.market.map((q) => q.slug));
   S.settings.mpick = (S.settings.mpick || []).filter((x) => keep.has(x));
   if (S.phase === 'lobby') renderSettings();
@@ -475,7 +476,8 @@ async function openPicker() {
     groups.map(([title, tiles]) =>
       `<div class="pk-group"><div class="pk-head">${esc(title)}</div><div class="pk-grid ${mk ? 'market' : ''}">${tiles.map((t) =>
         `<div class="pk-tile ${t.mix ? 'mix' : 'tick'}" data-k="${esc(t.k)}"><span class="pk-ic">${t.icon}</span><span class="pk-nm">${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>${t.mix ? '' : '<span class="pk-ck"></span>'}</div>`).join('')
-        || (mk ? `<div class="pk-empty">Nog geen quizzen op de marktplaats. Maak er een op <b>${esc(location.host)}/maken</b></div>` : '')}</div></div>`).join('') +
+        || (mk ? (S.marketDown ? `<div class="pk-empty">De marktplaats is even niet bereikbaar. Probeer het zo nog eens.</div>`
+          : `<div class="pk-empty">Nog geen quizzen op de marktplaats. Maak er een op <b>${esc(location.host)}/maken</b></div>`) : '')}</div></div>`).join('') +
     (mk ? `<div class="pk-make">Zelf een quiz maken (met hulp van AI)? Ga op je telefoon of computer naar <b>${esc(location.host)}/maken</b></div>` : '') +
     (nl ? `<div class="pk-done pk-tile" data-k="@done"><span id="pkSel"></span><b>Klaar ✓</b></div>` : '') +
     `<div class="pk-hint"><b>◀▲▼▶</b> kiezen &nbsp;·&nbsp; <b>OK</b> ${nl ? 'aan/uit vinken (een mix kies je meteen)' : 'kies'} &nbsp;·&nbsp; <b>Terug</b> annuleren</div>`;
@@ -499,7 +501,7 @@ function pickerOk() {
   if (pk.opt != null) {
     st[pk.key] = +k;
     if (pk.key === 'music') Music.setVolume(MUSIC[st.music][1]);
-    if (pk.key === 'src' && st.src === 2) loadMarket();
+    if (pk.key === 'src' && st.src === 2) { closePicker(true); S.focus = settingDefs().findIndex((d) => d[0] === 'market'); renderSettings(); return openPicker(); }
     return closePicker(true);
   }
   const tile = $('#picker').querySelector(`.pk-tile[data-k="${CSS.escape(k)}"]`);
@@ -1568,8 +1570,12 @@ addEventListener('keydown', (e) => {
   }
   if (k === 'ArrowUp') { S.focus = (S.focus + START) % (START + 1); renderSettings(); }
   else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % (START + 1); renderSettings(); }
-  else if (k === 'ArrowLeft' && S.focus < START) changeSetting(S.focus, -1);
-  else if (k === 'ArrowRight' && S.focus < START) changeSetting(S.focus, 1);
+  else if ((k === 'ArrowLeft' || k === 'ArrowRight') && S.focus < START) {
+    // ◀▶ hop between the two columns (same row); values change with OK.
+    const half = Math.ceil(START / 2), i = S.focus;
+    const to = k === 'ArrowRight' ? (i < half ? i + half : i) : (i >= half ? i - half : i);
+    if (to < START && to !== i) { S.focus = to; renderSettings(); }
+  }
 });
 
 // Mouse/touch support for testing in a desktop browser.
