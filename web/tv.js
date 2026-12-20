@@ -42,31 +42,42 @@ const NL_CATS = [
   ['schatten', 'Schatten'], ['volgorde', 'Op volgorde'], ['waarniet', 'Waar of niet waar (snel)'], ['wie', 'Wie van ons…?'],
   ['zoogdieren', 'Dieren: zoogdieren'], ['insecten', 'Dieren: insecten & spinnen'], ['zeedieren', 'Dieren: zee & vissen'],
   ['reptielen', 'Dieren: reptielen & amfibieën'], ['@dieren', 'Dieren (mix, met vogels)'],
-  ['@feest', 'Feestmix (alle soorten)'],
+  ['@feest', 'Feestmix (alle soorten)'], ['@muziek', 'Muziekavond (mix)'], ['@kennis', 'Algemene kennis (mix)'],
+  ['@herkennen', 'Herkennen: plaatjes (mix)'], ['@spel', 'Spelletjes (mix)'],
 ];
 // Category picker: sections of the full-screen grid, and an icon per category.
+// The first section holds ready-made mixes (one press picks it); in the others you tick as many categories as you like.
 const NL_GROUPS = [
-  ['Algemeen', ['', 'nederland', 'geschiedenis', 'aardrijkskunde', 'sport', 'muziek', 'filmtv', 'wetenschap', 'natuur', 'eten', 'taal']],
-  ['Beeld & geluid', ['@media', 'nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen']],
-  ['Dieren', ['@dieren', 'zoogdieren', 'insecten', 'zeedieren', 'reptielen', 'vogels', 'vogels-lijken', 'birds', 'birds-alike']],
-  ['Andere spelletjes', ['@feest', 'schatten', 'volgorde', 'waarniet', 'wie']],
+  ['Kant-en-klare mixen', ['', '@feest', '@kennis', '@muziek', '@media', '@herkennen', '@dieren', '@spel']],
+  ['Algemeen', ['nederland', 'geschiedenis', 'aardrijkskunde', 'sport', 'muziek', 'filmtv', 'wetenschap', 'natuur', 'eten', 'taal']],
+  ['Beeld & geluid', ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen']],
+  ['Dieren', ['zoogdieren', 'insecten', 'zeedieren', 'reptielen', 'vogels', 'vogels-lijken', 'birds', 'birds-alike']],
+  ['Andere spelletjes', ['schatten', 'volgorde', 'waarniet', 'wie']],
 ];
 const CAT_ICON = {
   '': '🎲', nederland: '🇳🇱', geschiedenis: '🏰', aardrijkskunde: '🌍', sport: '⚽', muziek: '🎸', filmtv: '🎬', wetenschap: '🔬',
   natuur: '🌳', eten: '🍕', taal: '📚', '@media': '🎞️', 'nummers-nl': '🎤', 'nummers-hits': '🎧', albums: '💿', logos: '🏷️', vlaggen: '🚩',
   '@dieren': '🐾', zoogdieren: '🦁', insecten: '🦋', zeedieren: '🐠', reptielen: '🦎', vogels: '🐦', 'vogels-lijken': '🔍', birds: '🇬🇧',
-  'birds-alike': '🔎', '@feest': '🎉', schatten: '🤔', volgorde: '🔢', waarniet: '⚡', wie: '👉',
+  'birds-alike': '🔎', '@feest': '🎉', '@muziek': '🎶', '@kennis': '🧠', '@herkennen': '👀', '@spel': '🃏', schatten: '🤔', volgorde: '🔢', waarniet: '⚡', wie: '👉',
 };
 // Shorter tile labels where the list name needs context the section heading already gives.
 const TILE_NAME = { zoogdieren: 'Zoogdieren', insecten: 'Insecten & spinnen', zeedieren: 'Zee & vissen', reptielen: 'Reptielen & amfibieën',
-  '@dieren': 'Alle dieren (mix)', '@media': 'Alles (mix)', '@feest': 'Feestmix (alles)', 'nummers-nl': 'Nederlandse nummers', 'nummers-hits': 'Hits',
+  '@dieren': 'Alle dieren', '@media': 'Beeld & geluid', '@feest': 'Feestmix', '@muziek': 'Muziekavond', '@kennis': 'Algemene kennis',
+  '@herkennen': 'Plaatjes herkennen', '@spel': 'Spelletjes', '': 'Alles door elkaar', 'nummers-nl': 'Nederlandse nummers', 'nummers-hits': 'Hits',
   albums: 'Albumhoezen', logos: "Logo's", vlaggen: 'Vlaggen', vogels: 'Vogels', 'vogels-lijken': 'Vogels die op elkaar lijken',
   birds: 'Birds (English)', 'birds-alike': 'Look-alike birds (EN)', waarniet: 'Waar of niet waar' };
 const MEDIA_SLUGS = ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen', 'vogels'];
 const BANK_FILE = { birds: 'vogels', 'vogels-lijken': 'vogels', 'birds-alike': 'vogels' }; // same photos, other names/options
 const ALIKE = { 'vogels-lijken': 1, 'birds-alike': 1 }; // wrong answers come from the same bird group
 const DIEREN_SLUGS = ['zoogdieren', 'insecten', 'zeedieren', 'reptielen', 'vogels'];
-const FEEST_SLUGS = ['wie', 'schatten', 'volgorde', 'waarniet', 'nummers-hits', 'logos', 'vlaggen', 'nederland', 'filmtv', 'eten'];
+const MIXES = {
+  '@media': MEDIA_SLUGS, '@dieren': DIEREN_SLUGS,
+  '@muziek': ['muziek', 'nummers-nl', 'nummers-hits', 'albums'],
+  '@kennis': ['nederland', 'geschiedenis', 'aardrijkskunde', 'sport', 'muziek', 'filmtv', 'wetenschap', 'natuur', 'eten', 'taal'],
+  '@herkennen': ['logos', 'vlaggen', 'albums', 'vogels', 'zoogdieren', 'zeedieren', 'insecten'],
+  '@spel': ['schatten', 'volgorde', 'waarniet', 'wie'],
+};
+const FEEST_SLUGS = MIXES['@feest'] = ['wie', 'schatten', 'volgorde', 'waarniet', 'nummers-hits', 'logos', 'vlaggen', 'nederland', 'filmtv', 'eten'];
 const TEAMS = [['Rood', '#e5484d', '🔴'], ['Blauw', '#2f7cf6', '🔵'], ['Geel', '#e8a400', '🟡']];
 const TEAM_OPTS = ['Uit', '2 teams', '3 teams'];
 const WAGER_MS = 15000;
@@ -308,7 +319,7 @@ const START = 9; // index of the start button = number of setting rows
 function renderSettings() {
   const st = S.settings;
   const rows = settingDefs().map(([key, label, opts], i) =>
-    `<div class="row ${S.focus === i ? 'focus' : ''} ${key === 'ncat' || key === 'cat' ? 'catrow' : ''}" data-i="${i}"><span>${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' ? (CAT_ICON[(NL_CATS[st.ncat] || NL_CATS[0])[0]] || '') + ' ' : ''}${esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span>${key === 'ncat' || key === 'cat' ? '<span class="okhint">OK = lijst</span>' : ''}</span></div>`).join('');
+    `<div class="row ${S.focus === i ? 'focus' : ''} ${key === 'ncat' || key === 'cat' ? 'catrow' : ''}" data-i="${i}"><span>${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' || key === 'cat' ? catLabel() : esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span>${key === 'ncat' || key === 'cat' ? '<span class="okhint">OK = lijst</span>' : ''}</span></div>`).join('');
   const ready = connectedPlayers().length > 0;
   $('#settings').innerHTML = rows +
     `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === START ? 'focus' : ''}" data-i="${START}">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
@@ -357,29 +368,65 @@ function toLobby() {
 }
 
 /* ---------- Category picker (OK on the Categorie row) ---------- */
+// Your own selection (2+ categories), or null when a single category or a ready-made mix is chosen.
+function ownPick() {
+  const p = S.settings.pick;
+  if (S.settings.src !== 0 || !Array.isArray(p)) return null;
+  const ok = p.filter((x) => NL_CATS.some((c) => c[0] === x && x && x[0] !== '@'));
+  return ok.length > 1 ? ok : null;
+}
+const catIdx = (slug) => NL_CATS.findIndex((c) => c[0] === slug);
+const tileName = (slug) => TILE_NAME[slug] || (NL_CATS[catIdx(slug)] || [, slug])[1];
 function catGroups() {
-  if (S.settings.src !== 0) return [['Open Trivia DB (Engels)', CATEGORIES.map((c, i) => ({ i, name: c[1], icon: i ? '❓' : '🎲' }))]];
-  return NL_GROUPS.map(([title, slugs]) => [title, slugs.map((slug) => {
-    const i = NL_CATS.findIndex((c) => c[0] === slug);
-    return { i, name: TILE_NAME[slug] || NL_CATS[i][1], icon: CAT_ICON[slug] || '❓' };
-  }).filter((t) => t.i >= 0)]);
+  if (S.settings.src !== 0) return [['Open Trivia DB (Engels)', CATEGORIES.map((c, i) => ({ k: String(i), name: c[1], icon: i ? '❓' : '🎲', mix: true }))]];
+  return NL_GROUPS.map(([title, slugs], g) => [title, slugs.filter((x) => catIdx(x) >= 0)
+    .map((slug) => ({ k: slug, name: tileName(slug), icon: CAT_ICON[slug] || '❓', mix: g === 0 }))]);
 }
 function openPicker() {
-  const key = S.settings.src === 0 ? 'ncat' : 'cat';
-  S.picker = { key, sel: S.settings[key] || 0 };
-  $('#picker').innerHTML = `<div class="pk-title">Kies een categorie</div>` + catGroups().map(([title, tiles]) =>
-    `<div class="pk-group"><div class="pk-head">${esc(title)}</div><div class="pk-grid">${tiles.map((t) =>
-      `<div class="pk-tile" data-i="${t.i}"><span class="pk-ic">${t.icon}</span><span class="pk-nm">${esc(t.name)}</span></div>`).join('')}</div></div>`).join('') +
-    `<div class="pk-hint"><b>◀▲▼▶</b> kiezen &nbsp;·&nbsp; <b>OK</b> kies &nbsp;·&nbsp; <b>Terug</b> annuleren</div>`;
+  const nl = S.settings.src === 0;
+  const cur = nl ? (NL_CATS[S.settings.ncat] || NL_CATS[0])[0] : String(S.settings.cat || 0);
+  const own = ownPick();
+  // Ticked: your own selection, or the single category that is chosen now. A chosen mix starts with nothing ticked.
+  const sel = new Set(own || (nl && cur && cur[0] !== '@' ? [cur] : []));
+  S.picker = { sel, focus: own ? own[0] : cur };
+  const groups = catGroups();
+  $('#picker').innerHTML = `<div class="pk-title">Kies een categorie${nl ? '<span> — of vink er meerdere aan om ze te mixen</span>' : ''}</div>` +
+    groups.map(([title, tiles]) =>
+      `<div class="pk-group"><div class="pk-head">${esc(title)}</div><div class="pk-grid">${tiles.map((t) =>
+        `<div class="pk-tile ${t.mix ? 'mix' : 'tick'}" data-k="${esc(t.k)}"><span class="pk-ic">${t.icon}</span><span class="pk-nm">${esc(t.name)}</span>${t.mix ? '' : '<span class="pk-ck"></span>'}</div>`).join('')}</div></div>`).join('') +
+    (nl ? `<div class="pk-done pk-tile" data-k="@done"><span id="pkSel"></span><b>Klaar ✓</b></div>` : '') +
+    `<div class="pk-hint"><b>◀▲▼▶</b> kiezen &nbsp;·&nbsp; <b>OK</b> ${nl ? 'aan/uit vinken (een mix kies je meteen)' : 'kies'} &nbsp;·&nbsp; <b>Terug</b> annuleren</div>`;
   $('#picker').classList.add('on');
-  pickerFocus();
+  pickerPaint();
 }
-function pickerFocus() {
-  $('#picker').querySelectorAll('.pk-tile').forEach((el) => el.classList.toggle('focus', +el.dataset.i === S.picker.sel));
+function pickerPaint() {
+  const pk = S.picker;
+  $('#picker').querySelectorAll('.pk-tile').forEach((el) => {
+    el.classList.toggle('focus', el.dataset.k === pk.focus);
+    el.classList.toggle('on', pk.sel.has(el.dataset.k));
+  });
+  const n = pk.sel.size, sel = $('#pkSel');
+  if (sel) sel.textContent = n ? `${n} gekozen: ${[...pk.sel].map(tileName).join(', ')}` : 'Nog niets aangevinkt';
+  if (!$('#picker').querySelector('.pk-tile.focus')) { pk.focus = $('#picker').querySelector('.pk-tile').dataset.k; pickerPaint(); }
 }
-function closePicker(choose) {
+function pickerOk() {
+  const pk = S.picker, k = pk.focus, st = S.settings;
+  const tile = $('#picker').querySelector(`.pk-tile[data-k="${CSS.escape(k)}"]`);
+  if (!tile) return;
+  if (st.src !== 0) { st.cat = +k; return closePicker(true); }
+  if (tile.classList.contains('mix')) { st.ncat = catIdx(k); st.pick = null; return closePicker(true); }
+  if (k === '@done') {
+    if (!pk.sel.size) return toast('Vink eerst een of meer categorieën aan (of kies een mix)');
+    const list = [...pk.sel];
+    if (list.length === 1) { st.ncat = catIdx(list[0]); st.pick = null; } else st.pick = list;
+    return closePicker(true);
+  }
+  if (pk.sel.has(k)) pk.sel.delete(k); else pk.sel.add(k);
+  pickerPaint();
+}
+function closePicker(save) {
   if (!S.picker) return;
-  if (choose) { S.settings[S.picker.key] = S.picker.sel; saveSettings(); }
+  if (save) saveSettings();
   S.picker = null;
   $('#picker').classList.remove('on');
   renderSettings();
@@ -387,23 +434,34 @@ function closePicker(choose) {
 // Move to the nearest tile in the arrow's direction (by position on screen, so it works across sections).
 function pickerMove(dx, dy) {
   const tiles = [...$('#picker').querySelectorAll('.pk-tile')];
-  const cur = tiles.find((el) => +el.dataset.i === S.picker.sel) || tiles[0];
+  const cur = tiles.find((el) => el.dataset.k === S.picker.focus) || tiles[0];
   const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
   let best = null, bestD = Infinity;
   for (const el of tiles) {
     if (el === cur) continue;
-    const r = el.getBoundingClientRect(), x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+    const r = el.getBoundingClientRect();
+    // distance to the nearest point of the tile, so the wide Klaar bar is reachable from every column
+    const x = dx ? r.left + r.width / 2 - cx : Math.max(r.left - cx, 0, cx - r.right) * Math.sign(r.left + r.width / 2 - cx);
+    const y = r.top + r.height / 2 - cy;
     const along = dx ? x * dx : y * dy, across = dx ? Math.abs(y) : Math.abs(x);
     if (along <= 1) continue;
     const d = along + across * (dy ? 3 : 4); // prefer staying in the same row/column
     if (d < bestD) { bestD = d; best = el; }
   }
-  if (best) { S.picker.sel = +best.dataset.i; pickerFocus(); }
+  if (best) { S.picker.focus = best.dataset.k; pickerPaint(); }
+}
+function catLabel() {
+  const st = S.settings, own = ownPick();
+  if (st.src !== 0) return esc((CATEGORIES[st.cat] || CATEGORIES[0])[1]);
+  if (own) return `${own.slice(0, 4).map((x) => CAT_ICON[x] || '').join('')} Mix van ${own.length}`;
+  const c = NL_CATS[st.ncat] || NL_CATS[0];
+  return `${CAT_ICON[c[0]] || ''} ${esc(c[1])}`;
 }
 
 function changeSetting(i, dir) {
   const st = S.settings;
   const [key, , opts] = settingDefs()[i];
+  if (key === 'ncat' && ownPick()) st.pick = null; // cycling replaces a custom mix, starting from the current single choice
   st[key] = ((st[key] || 0) + dir + opts.length) % opts.length;
   saveSettings(); renderSettings();
   if (key === 'music') Music.setVolume(MUSIC[st.music][1]);
@@ -425,8 +483,9 @@ function qid(slug, text) {
 // Picks unplayed questions (remembered across games on this TV), easiest first so a quiz builds up.
 async function nlQuestions() {
   const st = S.settings, amount = COUNTS[st.count];
+  const own = ownPick();
   const chosen = NL_CATS[st.ncat] || NL_CATS[0];
-  let slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] === '@feest' ? FEEST_SLUGS : chosen[0] === '@dieren' ? DIEREN_SLUGS : chosen[0] ? [chosen[0]]
+  let slugs = own ? own.slice() : MIXES[chosen[0]] ? MIXES[chosen[0]].slice() : chosen[0] ? [chosen[0]]
     : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@' && !BANK_FILE[x] && x !== 'wie');
   if (connectedPlayers().length < 3 && slugs.includes('wie')) { // voting on each other needs a few people
     if (slugs.length === 1) throw new Error('Voor "Wie van ons…?" zijn minstens 3 spelers nodig.');
@@ -1246,7 +1305,7 @@ function onOk() {
   if (S.paused) return resumeGame();
   switch (S.phase) {
     case 'lobby':
-      if (S.picker) closePicker(true);
+      if (S.picker) pickerOk();
       else if (S.focus === START) startGame();
       else if (settingDefs()[S.focus][1] === 'Categorie') openPicker();
       else changeSetting(S.focus, 1);
@@ -1284,7 +1343,7 @@ addEventListener('keydown', (e) => {
 // Mouse/touch support for testing in a desktop browser.
 $('#picker').addEventListener('click', (e) => {
   const t = e.target.closest('.pk-tile'); if (!t || !S.picker) return;
-  S.picker.sel = +t.dataset.i; closePicker(true);
+  S.picker.focus = t.dataset.k; pickerOk();
 });
 $('#settings').addEventListener('click', (e) => {
   const row = e.target.closest('.row'); if (!row) return;
