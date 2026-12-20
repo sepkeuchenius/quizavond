@@ -1,4 +1,4 @@
-/* Quizavond background music: small original loops synthesised with Web Audio, no audio files.
+/* QueGenius background music: calm original loops synthesised with Web Audio, no audio files.
  *
  *   Music.play('lobby' | 'question' | 'scores' | 'final')   crossfades to that loop (no-op if already playing)
  *   Music.stop()                                              fades out
@@ -84,73 +84,68 @@
     phrase.forEach(([at, note, len]) => { if (at === s) voice(dest, t, note, len * d * 0.95); });
   }
 
-  /* ---------- Tracks ---------- */
+  /* ---------- Calm instruments ---------- */
+  // Soft electric piano: sine body + a quiet triangle overtone through a lowpass, slow decay.
+  function keys(dest, t, midi, dur, vol = 0.035) {
+    tone(dest, t, midi, dur * 1.6, vol, { type: 'sine', attack: 0.012 });
+    tone(dest, t, midi + 12, dur * 0.8, vol * 0.18, { type: 'triangle', attack: 0.012, cutoff: 1600 });
+  }
+  const chord = (dest, t, root, iv, dur, vol) => iv.forEach((i, k) => keys(dest, t + k * 0.012, root + 12 + i, dur, vol)); // tiny strum
+  const softBass = (dest, t, midi, dur, vol = 0.09) => tone(dest, t, midi, dur, vol, { type: 'sine', attack: 0.02 });
+  const shaker = (dest, t, vol = 0.012) => hat(dest, t, vol, 0.05);
+  const softKick = (dest, t, vol = 0.14) => kick(dest, t, vol);
+  const PENTA = [0, 2, 4, 7, 9];
+  // Now and then a single melody note from the chord's pentatonic scale, so the loop never sounds the same twice.
+  function sprinkle(dest, t, d, root, chance, vol = 0.03) {
+    if (Math.random() > chance) return;
+    const n = root + 36 + PENTA[Math.floor(Math.random() * PENTA.length)] - (Math.random() < 0.5 ? 12 : 0);
+    keys(dest, t, n, d * (2 + Math.floor(Math.random() * 4)), vol);
+  }
+
+  /* ---------- Tracks (calm: no claps, no square leads, longer progressions) ---------- */
   const TRACKS = {
-    // Laid-back groove in D while people join.
+    // Lounge in F while people join: 8 jazzy chords.
     lobby: {
-      bpm: 100,
-      chords: [[50, [0, 4, 7, 11]], [47, [0, 3, 7, 10]], [43, [0, 4, 7, 11]], [45, [0, 4, 7, 14]]],
-      tune: [
-        [[0, 81, 3], [4, 78, 2], [6, 76, 2], [8, 78, 6]],
-        [[0, 74, 3], [4, 76, 2], [6, 78, 4], [12, 81, 4]],
-        [[0, 83, 3], [4, 81, 2], [6, 78, 2], [8, 79, 4], [12, 78, 2], [14, 76, 2]],
-        [[0, 76, 6], [8, 73, 2], [10, 76, 2], [12, 69, 4]],
-      ],
+      bpm: 84,
+      chords: [[41, [0, 4, 7, 11]], [40, [0, 3, 7, 10]], [38, [0, 3, 7, 10]], [36, [0, 4, 7, 11]],
+               [46, [0, 4, 7, 11]], [45, [0, 3, 7, 10]], [43, [0, 3, 7, 10]], [36, [0, 5, 7, 10]]],
       play(dest, t, d, s, bar, [root, iv]) {
-        if (s === 0 || s === 8) kick(dest, t, 0.3);
-        if (s === 4 || s === 12) clap(dest, t, 0.07);
-        if (s % 4 === 2) hat(dest, t, 0.035);
-        const b = bassNote(root);
-        if (s === 0) bass(dest, t, b, d * 3, 0.11, 500);
-        if (s === 6) bass(dest, t, b, d * 2, 0.09, 500);
-        if (s === 10) bass(dest, t, b + 7, d * 2, 0.09, 500);
-        if (s === 14) bass(dest, t, b + 12, d * 2, 0.08, 500);
-        if (s === 0) pad(dest, t, iv.map((i) => root + 12 + i), d * 16, 0.016, 900);
-        if (s % 2 === 0) pluck(dest, t, root + 24 + iv[[0, 1, 2, 3, 2, 1, 0, 1][s / 2] % iv.length], d * 1.6, 0.03, 1800, 'triangle');
-        if (Math.floor(bar / 4) % 2 === 1) melody(dest, t, d, s, this.tune[bar % 4], lead);
+        if (s === 0) { softBass(dest, t, bassNote(root), d * 7); pad(dest, t, iv.map((i) => root + 12 + i), d * 16, 0.007, 650); }
+        if (s === 8) softBass(dest, t, bassNote(root) + 7, d * 5, 0.06);
+        if (s === 0 || s === 10) chord(dest, t, root, iv, d * 4, 0.022);
+        if (s % 4 === 2) shaker(dest, t);
+        if (s % 2 === 0) sprinkle(dest, t, d, root, 0.18);
       },
     },
-    // Driving A-minor pulse while the question is open. hurry: busier hats, brighter arp.
+    // A quiet, steady pulse while a question is open. hurry: a bit more movement.
     question: {
-      bpm: 124,
-      chords: [[45, [0, 3, 7]], [41, [0, 4, 7]], [43, [0, 4, 7]], [40, [0, 4, 7]]],
+      bpm: 92,
+      chords: [[45, [0, 3, 7, 10]], [41, [0, 4, 7, 11]], [38, [0, 3, 7, 10]], [40, [0, 5, 7, 10]]],
       play(dest, t, d, s, bar, [root, iv], hurry) {
-        if (s % 4 === 0) kick(dest, t, 0.38);
-        if (s === 4 || s === 12) clap(dest, t, 0.09);
-        if (hurry ? true : s % 2 === 1) hat(dest, t, hurry ? 0.045 : 0.03);
-        const b = bassNote(root);
-        if (s % 2 === 0) bass(dest, t, s % 4 === 0 ? b : b + 12, d * 1.5, 0.1, hurry ? 1100 : 650);
-        const arp = [0, 1, 2, 1];
-        pluck(dest, t, root + 24 + (hurry ? 12 : 0) + iv[arp[s % 4]], d * 0.9, hurry ? 0.03 : 0.025, hurry ? 3200 : 1700);
-        if (s === 0) pad(dest, t, iv.map((i) => root + 12 + i), d * 16, 0.012, 800);
+        if (s % 8 === 0) softBass(dest, t, bassNote(root), d * 6, 0.08);
+        if (s === 0) pad(dest, t, iv.map((i) => root + 12 + i), d * 16, 0.006, 600);
+        if (s % 4 === 0) shaker(dest, t, hurry ? 0.02 : 0.01);
+        if (hurry && s % 2 === 1) shaker(dest, t, 0.012);
+        if (s % (hurry ? 2 : 4) === 0) keys(dest, t, root + 24 + iv[(s / (hurry ? 2 : 4)) % iv.length], d * 2, hurry ? 0.022 : 0.016);
       },
     },
-    // Bouncy F-major tune for the scoreboard.
+    // Warm and light for the scoreboard.
     scores: {
-      bpm: 112,
-      chords: [[41, [0, 4, 7]], [38, [0, 3, 7]], [46, [0, 4, 7]], [48, [0, 4, 7, 10]]],
-      tune: [
-        [[0, 81, 2], [2, 84, 2], [4, 81, 2], [6, 79, 2], [8, 77, 4]],
-        [[0, 81, 2], [2, 86, 2], [4, 84, 2], [6, 81, 2], [8, 77, 4]],
-        [[0, 82, 2], [2, 81, 2], [4, 79, 2], [6, 77, 2], [8, 79, 4], [12, 81, 4]],
-        [[0, 79, 4], [4, 76, 4], [8, 79, 8]],
-      ],
+      bpm: 100,
+      chords: [[36, [0, 4, 7, 11]], [45, [0, 3, 7, 10]], [41, [0, 4, 7, 11]], [43, [0, 4, 7, 10]]],
       play(dest, t, d, s, bar, [root, iv]) {
-        if (s === 0 || s === 8) kick(dest, t, 0.38);
-        if (s === 11) kick(dest, t, 0.2);
-        if (s === 4 || s === 12) clap(dest, t, 0.1);
-        if (s % 2 === 0) hat(dest, t, s % 4 === 2 ? 0.05 : 0.025);
-        const b = bassNote(root);
-        const line = { 0: 0, 3: 0, 6: 12, 8: 7, 11: 0, 14: 7 };
-        if (s in line) bass(dest, t, b + line[s], d * (s === 0 || s === 8 ? 2.5 : 1.2), 0.1, 800);
-        if (s % 4 === 2) iv.slice(0, 3).forEach((i) => pluck(dest, t, root + 24 + i, d * 0.8, 0.022, 2400, 'triangle'));
-        melody(dest, t, d, s, this.tune[bar % 4], lead);
+        if (s === 0 || s === 8) softKick(dest, t, 0.12);
+        if (s === 0) softBass(dest, t, bassNote(root), d * 6);
+        if (s === 6 || s === 10) softBass(dest, t, bassNote(root) + 7, d * 2, 0.06);
+        if (s === 0 || s === 6 || s === 12) chord(dest, t, root, iv, d * 3, 0.02);
+        if (s % 4 === 2) shaker(dest, t, 0.014);
+        if (s % 2 === 0) sprinkle(dest, t, d, root, 0.25, 0.028);
       },
     },
-    // Celebration in C for the podium.
+    // Happy but not loud, for the podium.
     final: {
-      bpm: 120,
-      chords: [[48, [0, 4, 7]], [43, [0, 4, 7]], [45, [0, 3, 7]], [41, [0, 4, 7]]],
+      bpm: 108,
+      chords: [[48, [0, 4, 7]], [43, [0, 4, 7]], [45, [0, 3, 7]], [41, [0, 4, 7, 11]]],
       tune: [
         [[0, 72, 2], [2, 76, 2], [4, 79, 2], [6, 84, 6], [12, 79, 2], [14, 84, 2]],
         [[0, 86, 4], [4, 83, 2], [6, 79, 6], [12, 83, 2], [14, 86, 2]],
@@ -158,14 +153,11 @@
         [[0, 77, 4], [4, 81, 2], [6, 84, 4], [10, 86, 2], [12, 84, 4]],
       ],
       play(dest, t, d, s, bar, [root, iv]) {
-        if (s % 4 === 0) kick(dest, t, 0.4);
-        if (s === 4 || s === 12) clap(dest, t, 0.11);
-        if (s % 4 === 2) hat(dest, t, 0.06, 0.12);
-        const b = bassNote(root);
-        if (s % 2 === 0) bass(dest, t, s % 4 === 0 ? b : b + 12, d * 1.5, 0.1, 900);
-        if (s === 0) pad(dest, t, iv.map((i) => root + 12 + i), d * 16, 0.02, 1400);
-        if (s === 0 || s === 3 || s === 6) iv.forEach((i) => pluck(dest, t, root + 24 + i, d * 1.2, 0.02, 2600, 'sawtooth'));
-        melody(dest, t, d, s, this.tune[bar % 4], (dd, tt, n, len) => lead(dd, tt, n, len, 0.06));
+        if (s % 8 === 0) softKick(dest, t, 0.16);
+        if (s % 4 === 2) shaker(dest, t, 0.016);
+        if (s % 4 === 0) softBass(dest, t, bassNote(root) + (s % 8 ? 12 : 0), d * 3);
+        if (s === 0 || s === 8) chord(dest, t, root, iv, d * 6, 0.024);
+        melody(dest, t, d, s, this.tune[bar % 4], (dd, tt, n, len) => keys(dd, tt, n, len, 0.04));
       },
     },
   };

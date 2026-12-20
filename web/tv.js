@@ -1,5 +1,5 @@
 'use strict';
-/* Quizavond – TV host. Runs in the Android TV app's WebView (or any browser via the dev server).
+/* QueGenius – TV host. Runs in the Android TV app's WebView (or any browser via the dev server).
    The native side only relays WebSocket messages; all game logic lives here. */
 
 const $ = (s) => document.querySelector(s);
@@ -25,12 +25,31 @@ const CAT_NAME = Object.fromEntries(CATEGORIES.filter((c) => c[0]).map((c) => [c
 const DIFFS = [['', 'Gemengd'], ['easy', 'Makkelijk'], ['medium', 'Gemiddeld'], ['hard', 'Moeilijk']];
 const DIFF_NL = { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk' };
 const COUNTS = [5, 10, 15, 20, 30];
-const MUSIC = [['Aan', 0.5], ['Zacht', 0.2], ['Uit', 0]];
+const MUSIC = [['Rustig', 0.45], ['Alleen tussendoor', 0.45], ['Zacht', 0.2], ['Uit', 0]]; // 'Alleen tussendoor': silent during questions
 const SOURCES = ['Nederlands', 'Engels (Open Trivia DB)'];
-const MODES = ['Klassiek', 'Buzzer', 'Gemengd']; // Gemengd: each multiple-choice question is randomly classic or buzzer
+const MODES = ['Klassiek', 'Buzzer', 'Gemengd', 'Afvaller', 'Geen haast'];
+const JOKERS = ['Uit', '1 per speler', '2 per speler', '3 per speler'];
+const DOUBLE_PENALTY = 500; // a lost "dubbel of niks" costs this much
+// Icon and one-line explanation per option, shown in the option picker (OK on a lobby row).
+const OPT_INFO = {
+  mode: [['🏁', 'Iedereen antwoordt tegelijk. Hoe sneller, hoe meer punten.'], ['🔔', 'Wie het eerst drukt mag antwoorden. Fout = −500 en de rest krijgt een kans.'],
+    ['🔀', 'Per vraag een verrassing: de ene keer klassiek, de andere keer buzzer.'], ['💀', 'Fout of te laat? Dan lig je eruit. Wie blijft als laatste over?'],
+    ['🐢', 'Goed = 1000 punten, hoe snel je bent maakt niet uit. Lekker rustig.']],
+  src: [['🇳🇱', 'Onze eigen vragen, met foto’s, muziek en spelletjes.'], ['🇬🇧', 'Duizenden Engelse vragen uit de Open Trivia DB.']],
+  diff: [['🎯', 'Van makkelijk naar moeilijk.'], ['🟢', 'Voor iedereen te doen.'], ['🟡', 'Even nadenken.'], ['🔴', 'Voor de echte kenners.']],
+  count: COUNTS.map((n) => ['🔢', `Ongeveer ${Math.max(2, Math.round(n * 0.6))} minuten.`]),
+  time: [['⚡', 'Snel, snel!'], ['⏱️', 'Vlot tempo.'], ['🙂', 'Genoeg tijd om na te denken.'], ['🐌', 'Alle tijd, ook voor lange vragen.']],
+  teams: [['👤', 'Ieder voor zich.'], ['🔴🔵', 'Twee teams tegen elkaar.'], ['🔴🔵🟡', 'Drie teams.'], ['🔴🔵🟡🟢', 'Vier teams.']],
+  teampick: [['🎲', 'De tv verdeelt iedereen eerlijk bij de start.'], ['📱', 'Iedereen kiest in de wachtkamer zelf een team op de telefoon.']],
+  teamscore: [['⚖️', 'Gemiddelde per speler: eerlijk als de teams niet even groot zijn.'], ['➕', 'Alle punten opgeteld: een groter team heeft een voordeel.']],
+  final: [['✋', 'Gewoon een laatste vraag.'], ['💰', 'Voor de laatste vraag zet iedereen een deel van z’n punten in. Goed = erbij, fout = kwijt.']],
+  jokers: [['✋', 'Geen jokers.'], ['🎲', 'Eén keer per spel tik je op je telefoon "Dubbel of niks" vóór je antwoordt: goed = dubbele punten, fout = −500.'],
+    ['🎲🎲', 'Twee keer per spel dubbel of niks spelen.'], ['🎲🎲🎲', 'Drie keer per spel dubbel of niks spelen.']],
+  music: [['🎹', 'Rustige achtergrondmuziek, ook tijdens de vragen.'], ['🤫', 'Muziek in de wachtkamer en bij de stand, stil tijdens de vragen.'], ['🔉', 'Rustig en extra zacht.'], ['🔇', 'Geen muziek, alleen geluidjes.']],
+};
 const BUZZ_ANSWER_MS = 7000;  // time the buzzing player gets to pick an answer
 const BUZZ_PENALTY = 500;     // points lost for a wrong (or no) answer after buzzing
-// Dutch question bank: web/vragen/<slug>.json, written for Quizavond.
+// Dutch question bank: web/vragen/<slug>.json, written for QueGenius.
 const NL_CATS = [
   ['', 'Alles door elkaar'], ['nederland', 'Nederland'], ['geschiedenis', 'Geschiedenis'], ['aardrijkskunde', 'Aardrijkskunde'],
   ['sport', 'Sport'], ['muziek', 'Muziek'], ['filmtv', 'Film & tv'], ['wetenschap', 'Wetenschap'], ['natuur', 'Dieren & natuur'],
@@ -78,8 +97,10 @@ const MIXES = {
   '@spel': ['schatten', 'volgorde', 'waarniet', 'wie'],
 };
 const FEEST_SLUGS = MIXES['@feest'] = ['wie', 'schatten', 'volgorde', 'waarniet', 'nummers-hits', 'logos', 'vlaggen', 'nederland', 'filmtv', 'eten'];
-const TEAMS = [['Rood', '#e5484d', '🔴'], ['Blauw', '#2f7cf6', '🔵'], ['Geel', '#e8a400', '🟡']];
-const TEAM_OPTS = ['Uit', '2 teams', '3 teams'];
+const TEAMS = [['Rood', '#e5484d', '🔴'], ['Blauw', '#2f7cf6', '🔵'], ['Geel', '#e8a400', '🟡'], ['Groen', '#2fa84f', '🟢']];
+const TEAM_OPTS = ['Uit', '2 teams', '3 teams', '4 teams'];
+const TEAM_PICK = ['Willekeurig', 'Zelf kiezen'];
+const TEAM_SCORE = ['Gemiddelde', 'Opgeteld'];
 const WAGER_MS = 15000;
 const WAGER_PCTS = [0, 25, 50, 100];
 const TIMES = [10, 15, 20, 30];
@@ -89,8 +110,8 @@ const S = {
   phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
   players: new Map(), // token -> player
   conns: new Map(), // connId -> token
-  settings: load('qa_settings', { mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, teams: 0, final: 0, music: 0 }),
-  focus: 9,
+  settings: load('qa_settings', { mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, teams: 0, teampick: 0, teamscore: 0, final: 0, jokers: 0, music: 0 }),
+  focus: 10,
   questions: [],
   qi: -1,
   qStart: 0,
@@ -106,7 +127,10 @@ const S = {
 };
 
 function load(k, d) { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k) || '{}')); } catch { return d; } }
-function saveSettings() { try { localStorage.setItem('qa_settings', JSON.stringify(S.settings)); } catch {} }
+function saveSettings() {
+  try { localStorage.setItem('qa_settings', JSON.stringify(S.settings)); } catch {}
+  if (S.phase === 'lobby') { sendAll(lobbyPayload); if ($('#players')) renderPlayers(); } // team options may have changed
+}
 
 /* ---------- Stage scaling (design at 1920×1080) ---------- */
 // Measure <html> (100% × 100%) rather than innerWidth/innerHeight: Android TV's WebView can report
@@ -202,6 +226,8 @@ function onPlayerMsg(conn, d) {
   if (d.type === 'answer') { if (S.buzzQ) onBuzzAnswer(p, d); else onAnswer(p, d); }
   else if (d.type === 'wager') onWager(p, d);
   else if (d.type === 'buzz') onBuzz(p, d);
+  else if (d.type === 'double') onDouble(p, d);
+  else if (d.type === 'team-pick') onTeamPick(p, d);
   else if (d.type === 'chat') onChat(p, d);
 }
 
@@ -282,11 +308,12 @@ function onPlayerClose(conn) {
 function syncPlayer(p) {
   if (teamOf(p)) sendTo(p, { type: 'team', team: teamOf(p) });
   switch (S.phase) {
-    case 'lobby': case 'loading': case 'error': return sendTo(p, { type: 'lobby' });
+    case 'lobby': case 'loading': case 'error': return sendTo(p, lobbyPayload(p));
     case 'intro': sendTo(p, { type: 'get-ready', idx: S.qi + 1, total: S.questions.length }); break;
     case 'question':
       if (S.buzzQ) sendTo(p, S.buzz.current === p ? yourTurnPayload() : buzzerPayload(p));
-      else if (S.answers.has(p.token)) sendTo(p, { type: 'locked' });
+      else if (p.out) sendTo(p, outPayload());
+      else if (S.answers.has(p.token)) sendTo(p, lockedPayload(p));
       else sendTo(p, questionPayload(p));
       break;
     case 'wager':
@@ -311,26 +338,64 @@ function settingDefs() {
     ['count', 'Aantal vragen', COUNTS.map(String)],
     ['time', 'Tijd per vraag', TIMES.map((t) => t + ' sec')],
     ['teams', 'Teams', TEAM_OPTS],
-    ['final', 'Slotvraag alles of niets', ['Uit', 'Aan']],
+    ...(S.settings.teams ? [['teampick', '↳ Teamindeling', TEAM_PICK], ['teamscore', '↳ Teamscore', TEAM_SCORE]] : []),
+    ['final', '💰 Slotvraag: alles of niets', ['Uit', 'Aan']],
+    ['jokers', '🎲 Jokers: dubbel of niks', JOKERS],
     ['music', 'Muziek', MUSIC.map((m) => m[0])],
   ];
 }
-const START = 9; // index of the start button = number of setting rows
+let START = 10; // index of the start button = number of setting rows (more when team options show)
 function renderSettings() {
   const st = S.settings;
+  const wasStart = S.focus === START;
+  START = settingDefs().length;
+  if (wasStart || S.focus > START) S.focus = START;
   const rows = settingDefs().map(([key, label, opts], i) =>
-    `<div class="row ${S.focus === i ? 'focus' : ''} ${key === 'ncat' || key === 'cat' ? 'catrow' : ''}" data-i="${i}"><span>${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' || key === 'cat' ? catLabel() : esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span>${key === 'ncat' || key === 'cat' ? '<span class="okhint">OK = lijst</span>' : ''}</span></div>`).join('');
-  const ready = connectedPlayers().length > 0;
+    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span class="lbl">${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' || key === 'cat' ? catLabel() : esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span><span class="okhint">OK</span></span></div>`).join('');
+  const ready = connectedPlayers().length > 0, half = Math.ceil(START / 2);
+  // Two columns of compact cards, filled top-to-bottom: ▲▼ walks down the left column, then the right.
+  $('#settings').style.gridTemplateRows = `repeat(${half}, auto) auto`;
   $('#settings').innerHTML = rows +
-    `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === START ? 'focus' : ''}" data-i="${START}">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
+    `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === START ? 'focus' : ''}" data-i="${START}" style="grid-row:${half + 1};grid-column:1 / -1">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
 }
 function renderPlayers() {
   const list = [...S.players.values()];
   $('#playerCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'speler' : 'spelers'}` : '';
-  $('#players').innerHTML = list.length
-    ? list.map((p) => `<div class="chip ${p.conn == null ? 'off' : ''}"><span class="av">${p.avatar}</span>${esc(p.name)}</div>`).join('')
-    : '<div class="empty">Nog niemand… scan de QR-code met je telefoon.</div>';
+  const chip = (p) => `<div class="chip ${p.conn == null ? 'off' : ''}" ${lobbyTeam(p) != null ? `style="--tc:${TEAMS[lobbyTeam(p)][1]}"` : ''}><span class="av">${p.avatar}</span>${esc(p.name)}</div>`;
+  const n = lobbyTeamCount();
+  const el = $('#players');
+  if (!list.length) el.innerHTML = '<div class="empty">Nog niemand… scan de QR-code met je telefoon.</div>';
+  else if (n && S.settings.teampick === 1) {
+    // Picking your own team: one column per team, plus who hasn't chosen yet.
+    const cols = TEAMS.slice(0, n).map(([name, color, icon], t) => [`${icon} ${name}`, list.filter((p) => lobbyTeam(p) === t)]);
+    const none = list.filter((p) => lobbyTeam(p) == null);
+    if (none.length) cols.push(['Nog kiezen…', none]);
+    el.innerHTML = cols.map(([title, ps]) => `<div class="tcol"><div class="tcol-h">${title} <small>${ps.length}</small></div>${ps.map(chip).join('')}</div>`).join('');
+  } else el.innerHTML = list.map(chip).join('');
+  el.classList.toggle('bycol', !!(n && S.settings.teampick === 1 && list.length));
+  fitPlayers();
   renderSettings();
+}
+// Make every chip fit: step down through denser sizes until nothing overflows.
+function fitPlayers() {
+  const el = $('#players');
+  for (let d = 0; d <= 4; d++) {
+    el.dataset.dense = d;
+    if (el.scrollHeight <= el.clientHeight + 2) return;
+  }
+}
+const lobbyTeamCount = () => [0, 2, 3, 4][S.settings.teams] || 0;
+function lobbyTeam(p) { return lobbyTeamCount() && S.settings.teampick === 1 && p.teamPick != null && p.teamPick < lobbyTeamCount() ? p.teamPick : null; }
+function lobbyPayload(p) {
+  const n = lobbyTeamCount();
+  return { type: 'lobby', teamPick: n && S.settings.teampick === 1 ? TEAMS.slice(0, n).map(([name, color, icon]) => ({ name, color, icon })) : null, myTeam: lobbyTeam(p) };
+}
+function onTeamPick(p, d) {
+  const t = d.team | 0;
+  if (S.phase !== 'lobby' || !lobbyTeamCount() || S.settings.teampick !== 1 || t < 0 || t >= lobbyTeamCount()) return;
+  p.teamPick = t;
+  sendTo(p, lobbyPayload(p));
+  renderPlayers();
 }
 function connectedPlayers() { return [...S.players.values()].filter((p) => p.conn != null); }
 
@@ -411,6 +476,11 @@ function pickerPaint() {
 }
 function pickerOk() {
   const pk = S.picker, k = pk.focus, st = S.settings;
+  if (pk.opt != null) {
+    st[pk.key] = +k;
+    if (pk.key === 'music') Music.setVolume(MUSIC[st.music][1]);
+    return closePicker(true);
+  }
   const tile = $('#picker').querySelector(`.pk-tile[data-k="${CSS.escape(k)}"]`);
   if (!tile) return;
   if (st.src !== 0) { st.cat = +k; return closePicker(true); }
@@ -449,6 +519,19 @@ function pickerMove(dx, dy) {
     if (d < bestD) { bestD = d; best = el; }
   }
   if (best) { S.picker.focus = best.dataset.k; pickerPaint(); }
+}
+// Picker for the other lobby rows: one big tile per option, with an explanation. OK picks it straight away.
+function openOptPicker(i) {
+  const [key, label, opts] = settingDefs()[i], info = OPT_INFO[key] || [];
+  S.picker = { opt: i, key, sel: new Set(), focus: String(S.settings[key] || 0) };
+  const cols = opts.length <= 3 ? opts.length : opts.length === 4 ? 2 : 3;
+  $('#picker').innerHTML = `<div class="pk-title">${esc(label)}</div>
+    <div class="pk-opts" style="grid-template-columns:repeat(${cols}, minmax(0, 1fr))">${opts.map((o, j) =>
+      `<div class="pk-tile pk-opt" data-k="${j}"><span class="pk-ic">${(info[j] || ['⚙️'])[0]}</span><span class="pk-nm">${esc(o)}</span>
+        <span class="pk-desc">${esc((info[j] || [, ''])[1])}</span></div>`).join('')}</div>
+    <div class="pk-hint"><b>◀▲▼▶</b> kiezen &nbsp;·&nbsp; <b>OK</b> kies &nbsp;·&nbsp; <b>Terug</b> annuleren</div>`;
+  $('#picker').classList.add('on');
+  pickerPaint();
 }
 function catLabel() {
   const st = S.settings, own = ownPick();
@@ -770,6 +853,8 @@ async function startGame() {
     if (fellBack) toast('Te weinig vragen voor die keuze, dus een bredere mix');
     S.buzzMode = S.settings.mode === 1;
     S.mixMode = S.settings.mode === 2;
+    S.elim = S.settings.mode === 3;  // Afvaller: wrong = out
+    S.flat = S.settings.mode === 4;  // Geen haast: no speed bonus
     S.questions.forEach((q, i) => (q.buzz = i % 2 === 1)); // Gemengd: alternate, shuffled below
     if (S.mixMode) shuffle(S.questions.map((q) => q.buzz)).forEach((b, i) => (S.questions[i].buzz = b));
     setupTeams();
@@ -779,7 +864,7 @@ async function startGame() {
       const j = i >= 0 ? i : S.questions.map((q) => q.kind === 'multiple').lastIndexOf(true);
       if (j >= 0) { const [q] = S.questions.splice(j, 1); q.wager = true; S.questions.push(q); }
     }
-    S.players.forEach((p) => { p.score = 0; p.streak = 0; p.last = null; });
+    S.players.forEach((p) => { p.score = 0; p.streak = 0; p.last = null; p.out = false; p.outAt = null; p.jokers = S.settings.jokers || 0; });
     S.qi = -1;
     nextQuestion();
   } catch (e) {
@@ -850,6 +935,9 @@ function nextQuestion() {
   S.buzzQ = (S.buzzMode || (S.mixMode && q.buzz)) && q.kind === 'multiple' && !q.wager;
   const intro = q.introMs || INTRO_MS;
   S.answers = new Map();
+  S.doubles = new Set();
+  S.canDouble = !!S.settings.jokers && q.kind === 'multiple' && !S.buzzQ && !q.wager;
+  renderGambles();
   S.phase = 'intro';
   const el = $('#question');
   el.classList.remove('reveal');
@@ -858,7 +946,7 @@ function nextQuestion() {
   // restart intro bar animation
   const bar = el.querySelector('.introbar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
   $('#qNum').textContent = `Vraag ${S.qi + 1} van ${S.questions.length}`;
-  $('#qCat').textContent = q.wager ? '💰 Alles of niets!' : [S.mixMode && q.kind === 'multiple' ? (S.buzzQ ? '🔔 Buzzer' : '✋ Iedereen') : '', q.cat, q.diff].filter(Boolean).join(' · ');
+  $('#qCat').textContent = q.wager ? '💰 Alles of niets!' : [S.elim ? `💀 nog ${alivePlayers().length} over` : '', S.mixMode && q.kind === 'multiple' ? (S.buzzQ ? '🔔 Buzzer' : '✋ Iedereen') : '', q.cat, q.diff].filter(Boolean).join(' · ');
   $('#question').classList.toggle('buzzq', !!S.buzzQ);
   $('#qText').textContent = q.question;
   el.classList.toggle('special', q.kind !== 'multiple');
@@ -874,8 +962,9 @@ function nextQuestion() {
   setTimer(S.limitMs);
   setupMedia(q);
   show('question');
-  if (q.media && q.media.kind === 'song') Music.stop(); else { Music.play('question'); Music.hurry(false); }
-  sendAll({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length, buzz: !!S.buzzQ });
+  if ((q.media && q.media.kind === 'song') || S.settings.music === 1) Music.stop(); else { Music.play('question'); Music.hurry(false); }
+  sendAll((p) => ({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length, buzz: !!S.buzzQ, out: !!p.out,
+    jokers: S.canDouble ? p.jokers : 0, alive: S.elim ? alivePlayers().length : 0 }));
   later(openAnswers, intro);
 }
 
@@ -883,13 +972,13 @@ function openAnswers() {
   S.phase = 'question';
   $('#question').classList.remove('intro');
   S.qStart = performance.now();
-  S.expected = new Set(connectedPlayers().map((p) => p.token)); // who we wait for this round
+  S.expected = new Set(connectedPlayers().filter((p) => !p.out).map((p) => p.token)); // who we wait for this round
   const q = S.questions[S.qi];
   const isSong = q.media && q.media.kind === 'song';
   if (!isSong) sfx.go();
   startMedia(q);
   if (q.kind === 'vote') S.voteList = connectedPlayers().map((p) => p.token);
-  sendAll(S.buzzQ ? buzzerPayload : questionPayload);
+  sendAll((p) => (p.out ? outPayload() : S.buzzQ ? buzzerPayload(p) : questionPayload(p)));
   let lastSec = -1;
   S.tick = setInterval(() => {
     if (S.paused) return;
@@ -922,11 +1011,12 @@ function questionPayload(p) {
   if (q.kind === 'order') m.items = q.items.map((it) => it.label);
   if (q.kind === 'vote') m.players = S.voteList.map((t, i) => { const o = S.players.get(t); return { i, name: o.name, avatar: o.avatar, me: !!p && o === p }; });
   if (q.wager && p) m.bet = S.wagers.get(p.token) || 0;
+  if (S.canDouble && p) { m.jokers = p.jokers; m.doubled = S.doubles.has(p.token); }
   return m;
 }
 
 function onAnswer(p, d) {
-  if (S.phase !== 'question' || d.idx !== S.qi + 1 || S.answers.has(p.token)) return;
+  if (S.phase !== 'question' || d.idx !== S.qi + 1 || S.answers.has(p.token) || p.out) return;
   const q = S.questions[S.qi], a = { ms: performance.now() - S.qStart };
   if (q.kind === 'multiple') {
     a.choice = d.choice | 0;
@@ -943,9 +1033,51 @@ function onAnswer(p, d) {
     if (a.vote < 0 || a.vote >= S.voteList.length || S.voteList[a.vote] === p.token) return;
   }
   S.answers.set(p.token, a);
-  sendTo(p, { type: 'locked' });
+  sendTo(p, lockedPayload(p));
   $('#answeredNum').textContent = S.answers.size;
   maybeAllAnswered();
+}
+function lockedPayload(p) {
+  return S.doubles && S.doubles.has(p.token) ? { type: 'locked', title: 'Antwoord verstuurd', sub: '🎲 Dubbel of niks staat aan. Spannend…' } : { type: 'locked' };
+}
+function outPayload() { return { type: 'locked', title: '💀 Je ligt eruit', sub: 'Kijk mee hoe de rest het doet…' }; }
+function alivePlayers() { return [...S.players.values()].filter((p) => !p.out); }
+
+/* ---------- Jokers: "dubbel of niks" on one question, chosen on the phone before answering ---------- */
+function onDouble(p, d) {
+  if (!S.canDouble || (S.phase !== 'question' && S.phase !== 'intro') || d.idx !== S.qi + 1) return;
+  if (S.doubles.has(p.token) || S.answers.has(p.token) || p.out || !(p.jokers > 0)) return;
+  p.jokers--;
+  S.doubles.add(p.token);
+  sendTo(p, { type: 'doubled', jokers: p.jokers });
+  renderGambles(true);
+  beep(660, 0.1, 'triangle', 0.15); beep(990, 0.14, 'triangle', 0.15, 0.1);
+}
+// The strip on the question screen showing who is gambling this round (green/red after the reveal).
+function renderGambles(pop) {
+  const el = $('#gambles');
+  const list = [...(S.doubles || [])].map((t) => S.players.get(t)).filter(Boolean);
+  el.classList.toggle('on', list.length > 0);
+  el.innerHTML = list.length ? `<span class="gb-lbl">🎲 Dubbel of niks:</span>` + list.map((o, i) => {
+    const res = S.phase === 'reveal' && o.last ? (o.last.correct ? 'won' : 'lost') : '';
+    return `<span class="gb ${res} ${pop && i === list.length - 1 ? 'pop' : ''}">${o.avatar} ${esc(o.name)}${res ? (res === 'won' ? ' ✓' : ' ✗') : ''}</span>`;
+  }).join('') : '';
+}
+// Afvaller: whoever got it wrong is out, unless that would be everyone left.
+function eliminate(q) {
+  const alive = alivePlayers();
+  const ok = (p) => (q.kind === 'multiple' ? !!(p.last && p.last.correct) : !!(p.last && p.last.points > 0));
+  const losers = alive.filter((p) => !ok(p));
+  if (!losers.length) return;
+  if (losers.length === alive.length) {
+    alive.forEach((p) => { if (p.last) p.last.sub = 'Iedereen fout, dus niemand ligt eruit!'; });
+    toast('Iedereen fout: niemand ligt eruit!');
+    return;
+  }
+  const left = alive.length - losers.length;
+  losers.forEach((p) => { p.out = true; p.outAt = S.qi; p.last = Object.assign(p.last || {}, { title: '💀 Je ligt eruit!', sub: `Er ${left === 1 ? 'is' : 'zijn'} nog ${left} over` }); });
+  alive.filter((p) => !p.out).forEach((p) => { if (p.last && !p.last.sub) p.last.sub = `Je bent nog in de race! Nog ${left} over`; });
+  toast(`💀 ${losers.map((o) => o.name).join(', ')} ${losers.length === 1 ? 'ligt' : 'liggen'} eruit`);
 }
 function maybeAllAnswered() {
   const waiting = [...(S.expected || [])];
@@ -984,14 +1116,24 @@ function reveal() {
     else {
       counts[a.choice]++;
       const correct = a.choice === q.correctIdx;
-      // Kahoot-style: 1000 for an instant answer, sliding to 500 at the buzzer.
-      let points = correct ? Math.round(1000 * (1 - Math.min(1, a.ms / S.limitMs) / 2)) : 0;
-      if (correct) { p.streak++; if (p.streak >= 3) points += Math.min(500, (p.streak - 2) * 100); } else p.streak = 0;
+      // Kahoot-style: 1000 for an instant answer, sliding to 500 at the buzzer ("Geen haast": always 1000).
+      let points = correct ? (S.flat ? 1000 : Math.round(1000 * (1 - Math.min(1, a.ms / S.limitMs) / 2))) : 0;
+      if (correct) { p.streak++; if (p.streak >= 3 && !S.flat) points += Math.min(500, (p.streak - 2) * 100); } else p.streak = 0;
       p.score += points;
       p.last = { answered: true, correct, points, choice: a.choice };
     }
+    if (S.doubles.has(p.token)) { // dubbel of niks
+      const won = p.last.correct, extra = won ? p.last.points : -DOUBLE_PENALTY;
+      p.score += extra;
+      p.last.points += extra;
+      p.last.doubled = true;
+      p.last.title = won ? `🎲 Dubbel! +${p.last.points}` : `🎲 Dubbel of niks… −${DOUBLE_PENALTY}`;
+      p.last.sub = `Nog ${p.jokers} ${p.jokers === 1 ? 'joker' : 'jokers'} over`;
+    }
     p.last.before = before;
   });
+  if (S.elim) eliminate(q);
+  renderGambles();
   const el = $('#question');
   el.classList.add('reveal');
   if (q.kind === 'multiple') el.querySelectorAll('.ans').forEach((a, i) => {
@@ -1151,10 +1293,13 @@ function scoreSpecial(q) {
 /* ---------- Teams ---------- */
 function teamOf(p) { return S.teamCount && p.team != null ? { name: TEAMS[p.team][0], color: TEAMS[p.team][1], icon: TEAMS[p.team][2] } : null; }
 function setupTeams() {
-  S.teamCount = [0, 2, 3][S.settings.teams] || 0;
+  S.teamCount = lobbyTeamCount();
   S.players.forEach((p) => (p.team = null));
   if (!S.teamCount) return sendAll({ type: 'team', team: null });
-  shuffle(connectedPlayers()).forEach((p, i) => (p.team = i % S.teamCount));
+  if (S.settings.teampick === 1) { // own choice; whoever didn't choose fills the smallest team
+    connectedPlayers().forEach((p) => (p.team = lobbyTeam(p)));
+    shuffle(connectedPlayers().filter((p) => p.team == null)).forEach(joinSmallestTeam);
+  } else shuffle(connectedPlayers()).forEach((p, i) => (p.team = i % S.teamCount));
   sendAll((p) => ({ type: 'team', team: teamOf(p) }));
 }
 function joinSmallestTeam(p) {
@@ -1165,13 +1310,14 @@ function joinSmallestTeam(p) {
 function teamScores() {
   return TEAMS.slice(0, S.teamCount).map(([name, color, icon], t) => {
     const m = [...S.players.values()].filter((p) => p.team === t);
-    return { name, color, icon, n: m.length, score: m.length ? Math.round(m.reduce((s, p) => s + p.score, 0) / m.length) : 0 };
+    const sum = m.reduce((s, p) => s + p.score, 0);
+    return { name, color, icon, n: m.length, score: S.settings.teamscore === 1 ? sum : m.length ? Math.round(sum / m.length) : 0 };
   }).sort((a, b) => b.score - a.score);
 }
 function teamsHtml() {
   if (!S.teamCount) return '';
   return `<div class="teams-row">${teamScores().map((t, i) => `<div class="tm ${i === 0 ? 'lead' : ''}" style="--tc:${t.color}">
-    <span>${t.icon} Team ${t.name}</span><b>${fmt(t.score)}</b><small>gem. per speler · ${t.n} spelers</small></div>`).join('')}</div>`;
+    <span>${t.icon} Team ${t.name}</span><b>${fmt(t.score)}</b><small>${S.settings.teamscore === 1 ? 'opgeteld' : 'gem. per speler'} · ${t.n} ${t.n === 1 ? 'speler' : 'spelers'}</small></div>`).join('')}</div>`;
 }
 
 /* ---------- All-or-nothing final question ---------- */
@@ -1218,7 +1364,11 @@ function finishWager() {
   nextQuestion();
 }
 
-function ranking() { return [...S.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
+function ranking() {
+  // Afvaller: survivors first, then whoever lasted longest; points break ties.
+  const life = (p) => (S.elim && p.out ? p.outAt : 1e9);
+  return [...S.players.values()].sort((a, b) => life(b) - life(a) || b.score - a.score || a.name.localeCompare(b.name));
+}
 function rankOf(p) { return ranking().indexOf(p) + 1; }
 
 function resultPayload(p) {
@@ -1228,7 +1378,7 @@ function resultPayload(p) {
     points: p.last ? p.last.points : 0, score: p.score, rank: rankOf(p), players: S.players.size,
     streak: p.streak, correctAnswer: answerText(q), correctIdx: q.correctIdx, buzz: !!S.buzzQ,
     winner: S.buzzQ ? (S.buzz.log.find((e) => e.correct) || {}).name || '' : '',
-    title: p.last && p.last.title, sub: p.last && p.last.sub, team: teamOf(p),
+    title: p.last && p.last.title, sub: p.last && p.last.sub, team: teamOf(p), out: !!p.out, doubled: !!(p.last && p.last.doubled),
     last: S.qi === S.questions.length - 1,
   };
 }
@@ -1236,26 +1386,66 @@ function resultPayload(p) {
 function showScores() {
   clearTimers();
   stopClip(400);
-  if (S.qi >= S.questions.length - 1) return showFinal();
+  if (S.qi >= S.questions.length - 1 || (S.elim && alivePlayers().length <= 1 && S.players.size > 1)) return showFinal();
   S.phase = 'scores';
-  const top = ranking(); // everyone; more players = more, smaller columns
-  const n = top.length, cols = n <= (S.teamCount ? 4 : 6) ? 1 : n <= 18 ? 2 : n <= 30 ? 3 : 4, rows = Math.ceil(n / cols);
-  const sb = $('#sb');
-  sb.className = 'sb' + (cols > 1 ? ' multi' : '');
-  sb.style.setProperty('--cols', cols); sb.style.setProperty('--rows', rows);
   $('#sbTeams').innerHTML = teamsHtml();
-  $('#sbTitle').textContent = `Tussenstand na vraag ${S.qi + 1}`;
+  const done = S.qi + 1, total = S.questions.length;
+  $('#sbTitle').innerHTML = `Tussenstand na vraag ${done} van ${total}<div class="sb-prog"><i style="width:${100 * done / total}%"></i><span>🏁</span></div>`;
+  const n = S.players.size;
+  if (n <= 30) renderRace(); else renderColumns();
+  show('scores');
+  Music.play('scores');
+  later(nextQuestion, n <= 30 ? 8000 : 6000);
+}
+// Race view: every player has a lane and runs forward by the points they just scored; then the lanes re-sort.
+function renderRace() {
+  const now = ranking();
+  const prevScore = (p) => p.score - ((p.last && p.last.points) || 0);
+  const life = (p) => (S.elim && p.out && p.outAt < S.qi ? p.outAt : 1e9);
+  const before = [...now].sort((a, b) => life(b) - life(a) || prevScore(b) - prevScore(a) || a.name.localeCompare(b.name));
+  const max = Math.max(1000, ...now.map((p) => Math.max(p.score, prevScore(p))));
+  const pct = (v) => (88 * Math.max(0, v)) / max;
+  const avail = S.teamCount ? 700 : 790, n = now.length;
+  const H = Math.min(96, Math.floor(avail / n)), fs = Math.max(15, Math.min(36, Math.round(H * 0.42)));
+  const sb = $('#sb');
+  sb.className = 'sb race';
+  sb.style.height = H * n + 'px';
+  sb.style.setProperty('--lh', H + 'px'); sb.style.setProperty('--fs', fs + 'px');
+  sb.innerHTML = before.map((p, i) => {
+    const pts = (p.last && p.last.points) || 0, rank = now.indexOf(p), move = i - rank;
+    return `<div class="lane ${rank === 0 ? 'first' : ''} ${p.out ? 'out' : ''}" data-to="${rank}" style="top:${i * H}px">
+      <span class="pos">${i + 1}</span><span class="mv ${move > 0 ? 'up' : move < 0 ? 'down' : ''}">${move > 0 ? '▲' + move : move < 0 ? '▼' + -move : ''}</span>
+      <span class="who">${esc(p.name)}${p.out ? ' 💀' : p.streak >= 3 ? ` <span class="streak">🔥${p.streak}</span>` : ''}</span>
+      <div class="track"><i class="fill" style="width:${pct(prevScore(p))}%" data-w="${pct(p.score)}"></i>
+        <span class="runner ${pct(p.score) > 62 ? 'flip' : ''}" style="left:${pct(prevScore(p))}%" data-l="${pct(p.score)}"><span class="av">${p.out ? '💀' : p.avatar}</span>
+          <span class="rs">${p.score}</span>${pts ? `<span class="dl ${pts < 0 ? 'neg' : ''}">${p.last.doubled ? '🎲 ' : ''}${pts > 0 ? '+' : ''}${pts}</span>` : ''}</span></div></div>`;
+  }).join('');
+  void sb.offsetWidth; // start transitions from the old positions (rAF does not run in a hidden page)
+  setTimeout(() => sb.querySelectorAll('.lane').forEach((l) => {
+    const f = l.querySelector('.fill'), r = l.querySelector('.runner');
+    f.style.width = f.dataset.w + '%'; r.style.left = r.dataset.l + '%';
+  }), 250);
+  setTimeout(() => sb.querySelectorAll('.lane').forEach((l) => {
+    const to = +l.dataset.to;
+    l.style.top = to * H + 'px';
+    l.querySelector('.pos').textContent = to + 1;
+    l.classList.add('moved');
+  }), 2300);
+}
+function renderColumns() {
+  const top = ranking(); // everyone; more players = more, smaller columns
+  const n = top.length, cols = n <= 18 ? 2 : n <= 30 ? 3 : 4, rows = Math.ceil(n / cols);
+  const sb = $('#sb');
+  sb.className = 'sb multi';
+  sb.style.height = '';
+  sb.style.setProperty('--cols', cols); sb.style.setProperty('--rows', rows);
   sb.innerHTML = top.map((p, i) =>
     `<div class="sb-row ${i === 0 ? 'first' : ''}" style="animation-delay:${Math.min(i, 12) * 70}ms">
-      <span class="pos">${i + 1}</span><span class="av">${p.avatar}</span>
+      <span class="pos">${i + 1}</span><span class="av">${p.out ? '💀' : p.avatar}</span>
       <span class="nm">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
       <span class="delta ${p.last && p.last.points < 0 ? 'neg' : ''}">${p.last && p.last.points ? (p.last.points > 0 ? '+' : '') + p.last.points : ''}</span>
       <span class="sc">${p.score}</span></div>`).join('');
-  show('scores');
-  Music.play('scores');
-  later(nextQuestion, 6000);
 }
-
 function finalPayload(p) {
   const ts = S.teamCount ? teamScores() : null, mine = teamOf(p);
   return { type: 'final', rank: rankOf(p), score: p.score, players: S.players.size, team: mine,
@@ -1308,7 +1498,7 @@ function onOk() {
       if (S.picker) pickerOk();
       else if (S.focus === START) startGame();
       else if (settingDefs()[S.focus][1] === 'Categorie') openPicker();
-      else changeSetting(S.focus, 1);
+      else openOptPicker(S.focus);
       break;
     case 'error': startGame(); break;
     case 'question': reveal(); break; // host can close the round early
@@ -1365,7 +1555,9 @@ window.tvBack = function () {
 if (!/[?&]app=1/.test(location.search)) addEventListener('keydown', (e) => { if (e.key === 'Escape') window.tvBack(); });
 
 /* ---------- Boot ---------- */
+setTimeout(() => $('#splash').classList.add('gone'), 3200); // splash screen, then the lobby
 fit();
+if (S.settings.musicV !== 2) { if (S.settings.music === 2) S.settings.music = 3; S.settings.musicV = 2; } // old list: 2 was 'Uit'
 Music.setVolume(MUSIC[S.settings.music] ? MUSIC[S.settings.music][1] : 0.5);
 fetch('/api/config').then((r) => r.json()).then((c) => { S.publicUrl = c.publicUrl; renderJoinInfo(); }).catch(() => {});
 connect();

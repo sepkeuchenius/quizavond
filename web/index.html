@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#120b2e">
-<title>Quizavond</title>
+<title>QueGenius</title>
 <style>
   :root { --bg1: #120b2e; --bg2: #2b1468; --ink: #fff; --muted: #b9b0e0; --accent: #ffb020; --panel: rgba(255,255,255,.1);
           --c0: #e5484d; --c1: #2f7cf6; --c2: #e8a400; --c3: #2fa84f; }
@@ -56,7 +56,8 @@
   #offline { position: fixed; inset: 0; background: rgba(18,11,46,.92); display: none; align-items: center; justify-content: center; text-align: center;
              padding: 30px; z-index: 10; }
   #offline.on { display: flex; }
-  .spinner { width: 54px; height: 54px; border-radius: 50%; border: 6px solid var(--panel); border-top-color: var(--accent); animation: spin 1s linear infinite; margin: 0 auto 20px; }
+  .spinner { position: relative; width: 54px; height: 54px; border-radius: 50%; border: 7px solid #fff; box-sizing: border-box; animation: spin 1.1s cubic-bezier(.45,.05,.55,.95) infinite; margin: 0 auto 18px; }
+  .spinner::after { content: ''; position: absolute; width: 26px; height: 8px; border-radius: 8px; background: var(--accent); right: -9px; bottom: 1px; transform: rotate(45deg); transform-origin: center; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .trophy { font-size: 110px; }
 
@@ -124,14 +125,31 @@
             background: rgba(18,11,46,.9); padding: 30px; }
   #paused.on { display: flex; }
   #paused .pz { font-size: 80px; }
+  .dbl { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; margin: 0 0 12px; padding: 10px 14px; border-radius: 16px;
+         border: 3px dashed var(--accent); background: rgba(255,176,32,.12); color: var(--ink); font: inherit; font-size: 20px; }
+  .dbl b { font-weight: 900; } .dbl small { font-size: 13px; color: var(--muted); }
+  .dbl.on { border-style: solid; background: var(--accent); color: #23104d; animation: dblpulse 1s ease-in-out infinite alternate; }
+  .dbl.on small { color: #23104d; }
+  @keyframes dblpulse { to { box-shadow: 0 0 0 6px rgba(255,176,32,.35); } }
+  #psplash { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+             background: radial-gradient(600px 500px at 50% 40%, #3a1f8f, #120b2e); animation: ps-out .5s 1.4s forwards; }
+  #psplash div { font-size: 54px; font-weight: 900; letter-spacing: -1px; }
+  #psplash span { display: inline-block; opacity: 0; animation: ps-in .5s cubic-bezier(.2,1.6,.4,1) forwards; animation-delay: var(--d); }
+  #psplash .dot { color: var(--accent); }
+  @keyframes ps-in { from { opacity: 0; transform: translateY(40px) scale(.6); } to { opacity: 1; transform: none; } }
+  @keyframes ps-out { to { opacity: 0; visibility: hidden; } }
+  .teampick { display: grid; gap: 10px; width: 100%; max-width: 340px; margin: 18px auto 0; }
+  .teampick .tp { padding: 14px; border-radius: 14px; border: 3px solid var(--tc); background: transparent; color: var(--ink); font: inherit; font-size: 20px; font-weight: 900; }
+  .teampick .tp.on { background: var(--tc); }
 </style>
 </head>
 <body>
 
+<div id="psplash"><div><span style="--d:0ms">Q</span><span style="--d:55ms">u</span><span style="--d:110ms">e</span><span style="--d:165ms">G</span><span style="--d:220ms">e</span><span style="--d:275ms">n</span><span style="--d:330ms">i</span><span style="--d:385ms">u</span><span style="--d:440ms">s</span><span class="dot" style="--d:520ms">.</span></div></div>
 <div id="paused"><div class="pz">⏸</div><div class="big">Gepauzeerd</div><div class="sub">De quiz gaat zo verder. Je kunt even niets doen.</div></div>
 
 <section id="join" class="screen center on">
-  <h1>Quizavond<span>.</span></h1>
+  <h1>QueGenius<span>.</span></h1>
   <div class="sub" id="joinSub">Kies een naam en doe mee met de quiz op de tv.</div>
   <form id="joinForm" autocomplete="off">
     <input id="code" maxlength="4" placeholder="Code van de tv" autocapitalize="characters" autocomplete="off" spellcheck="false" class="code-input">
@@ -148,6 +166,7 @@
     <div class="avatar-big" id="waitAv">🦊</div>
     <div class="big" id="waitTitle">Je doet mee!</div>
     <div class="sub" id="waitSub">Kijk naar de tv. De quiz begint zo.</div>
+    <div class="teampick" id="teamPick"></div>
   </div>
 </section>
 
@@ -156,6 +175,7 @@
   <div class="qhead" id="qHead">Vraag 1/10</div>
   <div class="qtext" id="qText"></div>
   <div class="tbar"><i id="tbar"></i></div>
+  <button class="dbl" id="dbl" style="display:none"></button>
   <div class="grid" id="grid"></div>
 </section>
 

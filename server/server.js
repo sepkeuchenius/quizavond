@@ -1,4 +1,4 @@
-// Quizavond server: serves the TV screen and phone web app, relays game messages per room,
+// QueGenius server: serves the TV screen and phone web app, relays game messages per room,
 // and proxies Open Trivia DB. All game logic runs in the TV page (web/tv.js); this only routes.
 //
 //   node server.js                 → http://localhost:8765/tv  (TV)   ·  http://localhost:8765/  (phones)
@@ -76,7 +76,7 @@ function otdb(file, search) {
     const wait = otdbLast + 5100 - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     otdbLast = Date.now();
-    const r = await fetch(`https://opentdb.com/${file}${search}`, { headers: { 'User-Agent': 'Quizavond/1.0' }, signal: AbortSignal.timeout(10000) });
+    const r = await fetch(`https://opentdb.com/${file}${search}`, { headers: { 'User-Agent': 'QueGenius/1.0' }, signal: AbortSignal.timeout(10000) });
     return r.text();
   };
   const result = otdbChain.then(run, run);
@@ -89,7 +89,7 @@ const songCache = new Map(); // id -> { at, song }
 async function deezerTrack(id) {
   const hit = songCache.get(id);
   if (hit && Date.now() - hit.at < 20 * 60 * 1000) return hit.song;
-  const r = await fetch(`https://api.deezer.com/track/${id}`, { headers: { 'User-Agent': 'Quizavond/1.0' }, signal: AbortSignal.timeout(8000) });
+  const r = await fetch(`https://api.deezer.com/track/${id}`, { headers: { 'User-Agent': 'QueGenius/1.0' }, signal: AbortSignal.timeout(8000) });
   const t = await r.json();
   const song = t && t.preview ? { preview: t.preview, cover: t.album && t.album.cover_medium } : null;
   if (songCache.size > 2000) songCache.clear();
@@ -198,7 +198,7 @@ setInterval(() => {
   }
 }, 30000).unref();
 
-server.listen(PORT, () => log(`Quizavond on :${PORT}  ·  TV: /tv  ·  phones: /`));
+server.listen(PORT, () => log(`QueGenius on :${PORT}  ·  TV: /tv  ·  phones: /`));
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { wss.close(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); });
 
 /* ---------------- Sample questions (MOCK=1) ---------------- */

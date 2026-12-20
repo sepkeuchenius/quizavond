@@ -1,5 +1,5 @@
 'use strict';
-/* Quizavond – phone controller. Served by the TV app over your home Wi-Fi. */
+/* QueGenius – phone controller. Served by the TV app over your home Wi-Fi. */
 
 const $ = (s) => document.querySelector(s);
 const SHAPES = [
@@ -135,7 +135,7 @@ $('#joinForm').addEventListener('submit', (e) => {
 function handle(m) {
   if (m.t === 'hello') {
     retry = 0; roomOk = true; noRoomTries = 0;
-    if (m.tv) overlay(false); else if (wantJoin) overlay(true, 'Wachten op de tv…', 'Staat Quizavond open op de tv?');
+    if (m.tv) overlay(false); else if (wantJoin) overlay(true, 'Wachten op de tv…', 'Staat QueGenius open op de tv?');
     if (wantJoin) sendJoin();
     return;
   }
@@ -152,18 +152,23 @@ function handle(m) {
       if (!joined) return;
       setScore(0);
       $('#waitTitle').textContent = 'Je doet mee!';
-      $('#waitSub').textContent = 'Kijk naar de tv. De quiz begint zo.';
+      $('#waitSub').textContent = m.teamPick ? (m.myTeam == null ? 'Kies je team:' : 'Gekozen! Wisselen mag nog tot de start.') : 'Kijk naar de tv. De quiz begint zo.';
+      renderTeamPick(m);
       show('wait');
       break;
     case 'get-ready':
-      $('#waitTitle').textContent = `Vraag ${m.idx} van ${m.total}`;
-      $('#waitSub').textContent = m.buzz ? '🔔 Buzzervraag! Houd je vinger klaar…' : 'Lees de vraag op de tv…';
+      $('#waitTitle').textContent = m.out ? '💀 Je ligt eruit' : `Vraag ${m.idx} van ${m.total}`;
+      $('#waitSub').textContent = m.out ? 'Kijk mee hoe de rest het doet…'
+        : m.buzz ? '🔔 Buzzervraag! Houd je vinger klaar…'
+        : m.jokers ? `🎲 Je hebt nog ${m.jokers} ${m.jokers === 1 ? 'joker' : 'jokers'}. Durf je straks dubbel of niks?`
+        : m.alive ? `💀 Afvaller: nog ${m.alive} over. Fout = eruit!` : 'Lees de vraag op de tv…';
       show('wait');
       break;
     case 'question': closeChat(); return showQuestion(m);
     case 'buzzer': closeChat(); return showBuzzer(m);
     case 'wager': closeChat(); return showBet(m);
     case 'team': return setTeam(m.team);
+    case 'doubled': return setDouble(true, m.jokers);
     case 'paused': cancelAnimationFrame(barRaf); $('#paused').classList.add('on'); closeChat(); return;
     case 'resumed':
       $('#paused').classList.remove('on');
@@ -176,6 +181,20 @@ function handle(m) {
   }
 }
 
+// Lobby: pick your own team when the host chose "Zelf kiezen".
+function renderTeamPick(m) {
+  const el = $('#teamPick');
+  el.innerHTML = '';
+  (m.teamPick || []).forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = 'tp' + (m.myTeam === i ? ' on' : '');
+    b.style.setProperty('--tc', t.color);
+    b.textContent = `${t.icon} Team ${t.name}`;
+    b.addEventListener('click', () => { send({ type: 'team-pick', team: i }); buzz(20); });
+    el.appendChild(b);
+  });
+  setTeam(m.myTeam != null && m.teamPick ? m.teamPick[m.myTeam] : null);
+}
 function setTeam(t) {
   document.querySelectorAll('.me .tm').forEach((e) => { e.textContent = t ? `${t.icon} ${t.name}` : ''; e.style.setProperty('--tc', t ? t.color : 'transparent'); });
 }
@@ -264,9 +283,22 @@ function showQuestion(m, myTurn) {
     }, { once: true });
     grid.appendChild(b);
   });
+  const canDouble = m.jokers != null && (m.jokers > 0 || m.doubled);
+  $('#dbl').style.display = canDouble ? '' : 'none';
+  if (canDouble) setDouble(!!m.doubled, m.jokers);
   runBar($('#tbar'), m.leftMs, m.limitMs);
   show('question');
 }
+// "Dubbel of niks" joker: one tap before answering doubles the points, or costs 500 when wrong.
+function setDouble(on, left) {
+  const b = $('#dbl');
+  b.classList.toggle('on', on);
+  b.disabled = on;
+  b.innerHTML = on ? '🎲 <b>Dubbel of niks staat aan!</b><small>Goed = dubbele punten · fout = −500</small>'
+    : `🎲 <b>Dubbel of niks?</b><small>Tik vóór je antwoordt · nog ${left} ${left === 1 ? 'joker' : 'jokers'}</small>`;
+  if (on) buzz([30, 40, 30]);
+}
+$('#dbl').addEventListener('click', () => { if (!$('#dbl').classList.contains('on')) send({ type: 'double', idx: qIdx }); });
 
 let lastBar = null; // { el, limitMs } of the countdown bar on screen, so a resume can restart it
 function runBar(el, leftMs, limitMs, paused) {
@@ -303,7 +335,7 @@ $('#bzBtn').addEventListener('pointerdown', (e) => {
 function showLocked(m) {
   cancelAnimationFrame(barRaf);
   const t = { right: ['Antwoord verstuurd', 'Kijk op de tv…'], wrong: [`Fout! −${m.penalty}`, 'Je bent af voor deze vraag.'], slow: [`Te laat! −${m.penalty}`, 'Je bent af voor deze vraag.'] }[m.buzz]
-    || (m.wager != null ? [`Inzet: ${m.wager} pt`, 'Wacht op de laatste vraag…'] : ['Antwoord verstuurd', 'Even wachten op de rest…']);
+    || (m.title ? [m.title, m.sub || ''] : m.wager != null ? [`Inzet: ${m.wager} pt`, 'Wacht op de laatste vraag…'] : ['Antwoord verstuurd', 'Even wachten op de rest…']);
   $('#lockTitle').textContent = t[0];
   $('#lockSub').textContent = t[1];
   if (m.buzz === 'wrong' || m.buzz === 'slow') buzz(300);

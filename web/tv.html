@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quizavond</title>
+<title>QueGenius</title>
 <style>
   :root {
     --bg1: #120b2e; --bg2: #2b1468; --ink: #fff; --muted: #b9b0e0;
@@ -36,8 +36,8 @@
   .join-card .code { font-size: 92px; font-weight: 900; letter-spacing: 18px; color: #4b2bd1; line-height: 1.05; margin-top: 4px; padding-left: 18px; }
   .lobby-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .settings { display: grid; gap: 8px; margin-top: 6px; }
-  .row { display: flex; align-items: center; justify-content: space-between; padding: 7px 30px; border-radius: 18px;
-         background: var(--panel); border: 3px solid transparent; font-size: 31px; font-weight: 700; cursor: pointer; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 5px 30px; border-radius: 16px;
+         background: var(--panel); border: 3px solid transparent; font-size: 29px; font-weight: 700; cursor: pointer; }
   .row .val { display: flex; align-items: center; gap: 22px; font-weight: 900; }
   .row .arrow { opacity: 0; color: var(--accent); }
   .row.focus { border-color: var(--accent); background: rgba(255,176,32,.12); }
@@ -57,7 +57,8 @@
 
   /* Loading / message */
   .center { align-items: center; justify-content: center; text-align: center; }
-  .spinner { width: 110px; height: 110px; border-radius: 50%; border: 12px solid var(--panel); border-top-color: var(--accent); animation: spin 1s linear infinite; margin-bottom: 40px; }
+  .spinner { position: relative; width: 120px; height: 120px; border-radius: 50%; border: 15px solid #fff; box-sizing: border-box; animation: spin 1.1s cubic-bezier(.45,.05,.55,.95) infinite; margin: 0 auto 42px; }
+  .spinner::after { content: ''; position: absolute; width: 56px; height: 16px; border-radius: 16px; background: var(--accent); right: -19px; bottom: 2px; transform: rotate(45deg); transform-origin: center; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .big-msg { font-size: 56px; font-weight: 900; max-width: 1400px; }
   .sub-msg { font-size: 34px; color: var(--muted); margin-top: 20px; max-width: 1300px; }
@@ -273,18 +274,93 @@
   .pk-done #pkSel { color: var(--muted); font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-right: 30px; }
   .pk-done b { background: var(--accent); color: #23104d; padding: 6px 28px; border-radius: 12px; flex: none; }
   .pk-done.focus { transform: none; }
+  .pk-opts { display: grid; gap: 26px; margin: auto 60px; }
+  .pk-opt { flex-direction: column; align-items: flex-start; gap: 10px; padding: 30px 36px; min-height: 230px; font-size: 44px; }
+  .pk-opt .pk-ic { font-size: 70px; }
+  .pk-opt .pk-desc { font-size: 26px; font-weight: 600; color: var(--muted); line-height: 1.3; }
+  .pk-opt.focus { background: rgba(255,176,32,.16); }
   .pk-hint { margin-top: auto; text-align: center; font-size: 22px; color: var(--muted); }
   .pk-hint b { color: var(--ink); background: var(--panel); padding: 2px 12px; border-radius: 8px; }
   .row .okhint { display: none; font-size: 20px; font-weight: 700; color: var(--accent); margin-left: -8px; }
-  .row.catrow.focus .okhint { display: inline; }
+  .row.focus .okhint { display: inline; background: var(--accent); color: #23104d; padding: 0 8px; border-radius: 6px; margin-left: -12px; }
+  /* Dubbel-of-niks strip on the question screen */
+  #gambles { position: absolute; left: 0; right: 0; bottom: 14px; display: none; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; z-index: 5; padding: 0 60px; }
+  #gambles.on { display: flex; }
+  #gambles .gb-lbl { font-size: 26px; font-weight: 900; color: var(--accent); }
+  #gambles .gb { font-size: 24px; font-weight: 800; background: rgba(255,176,32,.2); border: 2px solid var(--accent); padding: 4px 16px; border-radius: 999px; }
+  #gambles .gb.pop { animation: gbpop .5s ease-out; }
+  #gambles .gb.won { background: rgba(47,168,79,.45); border-color: var(--c3); }
+  #gambles .gb.lost { background: rgba(229,72,77,.4); border-color: var(--c0); text-decoration: line-through; }
+  @keyframes gbpop { 0% { transform: scale(.4); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
+  /* Race scoreboard */
+  .sb-prog { position: relative; width: 700px; height: 12px; margin: 16px auto 0; border-radius: 6px; background: var(--panel); }
+  .sb-prog i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--accent); }
+  .sb-prog span { position: absolute; right: -44px; top: -16px; font-size: 32px; }
+  .sb.race { display: block; position: relative; width: 1760px; margin: 0 auto; }
+  .lane { position: absolute; left: 0; right: 0; height: calc(var(--lh) - 6px); display: flex; align-items: center; gap: 14px; font-size: var(--fs); font-weight: 800;
+          transition: top .8s cubic-bezier(.5,0,.3,1); }
+  .lane .pos { width: 2.1em; text-align: right; color: var(--muted); flex: none; }
+  .lane .mv { width: 2.4em; font-size: .7em; font-weight: 900; flex: none; opacity: 0; transition: opacity .4s; }
+  .lane.moved .mv { opacity: 1; } .lane .mv.up { color: #3ddc84; } .lane .mv.down { color: #ff6b6b; }
+  .lane .who { width: 330px; flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lane .track { position: relative; flex: 1; height: 100%; background: var(--panel); border-radius: 999px;
+                 background-image: repeating-linear-gradient(90deg, transparent 0 60px, rgba(255,255,255,.05) 60px 62px); }
+  .lane .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, rgba(124,92,255,.25), rgba(124,92,255,.65));
+                transition: width 1.8s cubic-bezier(.3,.1,.2,1); }
+  .lane.first .fill { background: linear-gradient(90deg, rgba(255,176,32,.25), rgba(255,176,32,.8)); }
+  .lane .runner { position: absolute; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 10px; white-space: nowrap;
+                  transition: left 1.8s cubic-bezier(.3,.1,.2,1); margin-left: -.2em; }
+  .lane .runner .av { font-size: 1.35em; line-height: 1; }
+  .lane .runner.flip { flex-direction: row-reverse; transform: translate(calc(-100% + 1.6em), -50%); }
+  .lane .runner .rs { font-weight: 900; }
+  .lane .runner .dl { font-size: .72em; color: var(--accent); font-weight: 900; }
+  .lane .runner .dl.neg { color: #ff6b6b; }
+  .lane.out { opacity: .45; }
+  /* Splash screen */
+  #splash { position: absolute; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(1200px 800px at 50% 40%, #3a1f8f, #120b2e); transition: opacity .7s, visibility .7s; }
+  #splash.gone, #splash.gone ~ #splashSub { opacity: 0; visibility: hidden; }
+  .sp-logo { font-size: 230px; font-weight: 900; letter-spacing: -4px; display: flex; }
+  .sp-logo span { display: inline-block; opacity: 0; animation: spin-up .7s cubic-bezier(.2,1.6,.4,1) forwards; animation-delay: var(--d); }
+  .sp-logo .sp-dot { color: var(--accent); }
+  @keyframes spin-up { from { opacity: 0; transform: translateY(120px) rotate(-12deg) scale(.6); } to { opacity: 1; transform: none; } }
+  #splashSub { position: absolute; left: 0; right: 0; bottom: 250px; z-index: 91; text-align: center; font-size: 38px; color: var(--muted);
+               opacity: 0; animation: fade-in .8s 1.1s forwards; transition: opacity .7s, visibility .7s; }
+  @keyframes fade-in { to { opacity: 1; } }
+  /* Lobby players: shrink to fit everyone; team colours; columns when picking teams */
+  .chip[style*="--tc"] { box-shadow: inset 0 0 0 3px var(--tc); }
+  .players[data-dense="1"] { gap: 10px; } .players[data-dense="1"] .chip { padding: 7px 18px 7px 10px; font-size: 26px; } .players[data-dense="1"] .chip .av { font-size: 30px; }
+  .players[data-dense="2"] { gap: 8px; } .players[data-dense="2"] .chip { padding: 5px 14px 5px 8px; font-size: 21px; gap: 8px; } .players[data-dense="2"] .chip .av { font-size: 24px; }
+  .players[data-dense="3"] { gap: 6px; } .players[data-dense="3"] .chip { padding: 3px 10px 3px 6px; font-size: 17px; gap: 6px; } .players[data-dense="3"] .chip .av { font-size: 19px; }
+  .players[data-dense="4"] { gap: 4px; } .players[data-dense="4"] .chip { padding: 2px 8px 2px 4px; font-size: 14px; gap: 4px; } .players[data-dense="4"] .chip .av { font-size: 15px; }
+  .players.bycol { flex-wrap: nowrap; gap: 14px; }
+  .players.bycol .tcol { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; }
+  .players.bycol .tcol-h { width: 100%; }
+  .players.bycol .tcol-h { font-size: 24px; font-weight: 900; } .players.bycol .tcol-h small { color: var(--muted); }
+  .players.bycol .tcol { gap: 6px; }
+  #splashSpin { position: absolute; left: 50%; top: 690px; margin: 0 0 0 -60px; z-index: 91; opacity: 0; transition: opacity .7s, visibility .7s;
+                animation: spin 1.1s cubic-bezier(.45,.05,.55,.95) infinite, fade-in .6s .9s forwards; }
+  #splash.gone ~ #splashSpin { opacity: 0 !important; visibility: hidden; }
+  /* Lobby settings: two columns of compact cards */
+  .settings { grid-template-columns: 1fr 1fr; grid-auto-flow: column; gap: 8px 12px; }
+  .settings .row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 6px 22px 7px; min-width: 0; }
+  .settings .row .lbl { font-size: 19px; font-weight: 700; color: var(--muted); }
+  .settings .row .val { font-size: 27px; gap: 12px; max-width: 100%; min-width: 0; white-space: nowrap; }
+  .settings .row.focus .lbl { color: var(--accent); }
+  .settings .row .arrow { font-size: 20px; }
+  .settings .row .okhint { font-size: 16px; margin-left: 0; }
+  .settings .row.start { flex-direction: row; justify-content: center; align-items: center; font-size: 36px; padding: 12px 30px; }
 </style>
 </head>
 <body>
 <div id="stage">
+  <div id="splash"><div class="sp-logo"><span style="--d:0ms">Q</span><span style="--d:70ms">u</span><span style="--d:140ms">e</span><span style="--d:210ms">G</span><span style="--d:280ms">e</span><span style="--d:350ms">n</span><span style="--d:420ms">i</span><span style="--d:490ms">u</span><span style="--d:560ms">s</span><span class="sp-dot" style="--d:700ms">.</span></div></div>
+  <div id="splashSpin" class="spinner"></div>
+  <div id="splashSub">De quiz voor de hele kamer &nbsp;·&nbsp; Aangeboden door <b>Dutch Adventures</b></div>
 
   <section id="lobby" class="screen">
     <div class="lobby-left">
-      <h1>Quizavond<span class="dot">.</span></h1>
+      <h1>QueGenius<span class="dot">.</span></h1>
       <div class="join-card">
         <div class="step">Scan om mee te doen</div>
         <div class="qr" id="qr"></div>
@@ -297,7 +373,7 @@
       <div class="settings" id="settings"></div>
       <div class="players-head"><span>Spelers</span><span class="muted" id="playerCount">0</span></div>
       <div class="players" id="players"></div>
-      <div class="hint">▲▼ kiezen &nbsp;·&nbsp; ◀▶ aanpassen &nbsp;·&nbsp; OK starten &nbsp;·&nbsp; tijdens het spel ▲▼ = pauze</div>
+      <div class="hint">▲▼ kiezen &nbsp;·&nbsp; <b>OK</b> opent de keuzes &nbsp;·&nbsp; ◀▶ snel wisselen &nbsp;·&nbsp; tijdens het spel ▲▼ = pauze</div>
     </div>
   </section>
 
@@ -329,6 +405,7 @@
     </div>
     <div class="answers" id="answers"></div>
     <div class="panel" id="panel"></div>
+    <div id="gambles"></div>
     <div class="buzz-banner" id="buzzBanner"><div class="bz-top">🔔 Eerst gedrukt</div><div class="bz-who" id="buzzWho"></div><div class="bz-bar"><i id="buzzBar"></i></div></div>
   </section>
 
