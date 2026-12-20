@@ -9,6 +9,7 @@
     "mock": "MOCK=1 node server.js"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "ws": "^8.18.0"
   }
 }

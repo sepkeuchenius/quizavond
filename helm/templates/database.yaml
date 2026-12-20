@@ -1,0 +1,27 @@
+{{- if .Values.database.enabled }}
+# Postgres for the quiz marketplace, run by CloudNativePG. The operator creates the secret
+# "<name>-db-app" (key "uri") that the deployment reads as DATABASE_URL.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.name }}-db
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/resource-policy: keep   # never delete the data with the app
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  bootstrap:
+    initdb:
+      database: quegenius
+      owner: quegenius
+  storage:
+    size: {{ .Values.database.size }}
+    storageClass: {{ .Values.database.storageClass }}
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+{{- end }}

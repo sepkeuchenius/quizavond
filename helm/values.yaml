@@ -6,3 +6,9 @@ imagePullSecrets:
   - ghcr-pull
 
 domain: quizavond.sep.dev
+
+# Quiz marketplace database (CloudNativePG cluster "<name>-db").
+database:
+  enabled: true
+  size: 1Gi
+  storageClass: local-path

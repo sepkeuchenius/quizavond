@@ -4,6 +4,8 @@
 //   node server.js                 → http://localhost:8765/tv  (TV)   ·  http://localhost:8765/  (phones)
 //   MOCK=1 node server.js          → built-in sample questions instead of Open Trivia DB
 //   /api/song/<deezer id>          → fresh 30 s preview for the 'Raad het nummer' rounds
+//   /api/market…                   → marketplace of uploaded quizzes (server/market.js; DATABASE_URL = Postgres)
+//   /maken, /agents.md             → upload page, and the question format for people and AI agents
 //   PUBLIC_URL=https://quizavond.sep.dev → URL shown on the TV / in the QR code (default: the TV page's own origin)
 'use strict';
 const http = require('http');
@@ -11,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
+const market = require('./market');
 
 const PORT = +process.env.PORT || 8765;
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '') || null;
@@ -19,7 +22,7 @@ const MAX_ROOMS = +process.env.MAX_ROOMS || 100;
 const ROOM_TTL_MS = 15 * 60 * 1000; // keep a room this long after its TV disconnects
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O: easy to read off a TV
 const OTDB_FILES = new Set(['api.php', 'api_token.php', 'api_category.php', 'api_count.php']);
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8' };
+const MIME = { '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8' };
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
@@ -42,6 +45,9 @@ const server = http.createServer(async (req, res) => {
       if (!song) return send(res, 404, 'application/json', '{}');
       return send(res, 200, 'application/json', JSON.stringify(song), { 'Cache-Control': 'no-store' });
     }
+    if (await market.handle(req, res, p, (status, o) => send(res, status, 'application/json', JSON.stringify(o), { 'Cache-Control': 'no-store' }))) return;
+    if (p === '/maken' || p === '/maken/') return file(res, 'maken.html');
+    if (p === '/agents.md' || p === '/llms.txt') return file(res, 'agents.md');
     if (p === '/tv' || p === '/tv/') return file(res, 'tv.html');
     if (p === '/' || /^\/[A-Za-z]{4}\/?$/.test(p)) return file(res, 'index.html'); // /ABCD → phone page for room ABCD
     const bank = p.match(/^\/vragen\/([a-z-]+)\.json$/); // Dutch question bank: one file per category

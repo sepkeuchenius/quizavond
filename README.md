@@ -61,6 +61,17 @@ Install on the Google TV over Wi-Fi:
 3. Correct answers score 1000 → 500 points depending on speed; three right in a row starts a streak bonus.
 4. OK skips ahead; Back twice stops the game.
 
+## Quiz marketplace
+
+Anyone can publish a quiz at `/maken`; TVs play them via *Vragen → Marktplaats*.
+
+- Format and rules for people and AI agents: [`web/agents.md`](web/agents.md), served at `/agents.md` (and `/llms.txt`).
+- API: `GET /api/market`, `GET /api/market/<slug>`, `POST /api/market/validate`, `POST /api/market`,
+  `DELETE /api/market/<slug>` (header `X-Edit-Token`). Code: [`server/market.js`](server/market.js).
+- Storage: Postgres from the CloudNativePG cluster `quizavond-db` in the Helm chart (`DATABASE_URL` from the
+  `quizavond-db-app` secret). Without `DATABASE_URL` (local dev) an in-memory store is used.
+- Optional: a secret `quizavond-market-admin` with key `token` lets that token delete any quiz.
+
 ## Local development
 
 ```bash

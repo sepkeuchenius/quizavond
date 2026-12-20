@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QueGenius · Quiz maken</title>
+<style>
+  :root { --bg1: #120b2e; --bg2: #2b1468; --ink: #fff; --muted: #b9b0e0; --accent: #ffb020; --panel: rgba(255,255,255,.08); --ok: #2fa84f; --bad: #e5484d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Nunito", "Segoe UI", Roboto, system-ui, sans-serif; color: var(--ink); min-height: 100vh;
+         background: radial-gradient(1000px 700px at 50% -10%, var(--bg2), var(--bg1)) fixed; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 44px; margin: 0; letter-spacing: -1px; } h1 span { color: var(--accent); }
+  h2 { font-size: 22px; margin: 34px 0 10px; }
+  p, li { color: var(--muted); line-height: 1.5; }
+  a { color: var(--accent); }
+  .card { background: var(--panel); border-radius: 18px; padding: 18px 20px; margin-top: 14px; }
+  textarea { width: 100%; min-height: 300px; border-radius: 12px; border: 2px solid rgba(255,255,255,.15); background: rgba(0,0,0,.25); color: var(--ink);
+             font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 12px; resize: vertical; }
+  input[type=text] { width: 100%; border-radius: 10px; border: 2px solid rgba(255,255,255,.15); background: rgba(0,0,0,.25); color: var(--ink); font: inherit; padding: 10px 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button, .btn { border: 0; border-radius: 12px; padding: 11px 18px; font: inherit; font-weight: 800; cursor: pointer; background: rgba(255,255,255,.14); color: var(--ink); text-decoration: none; }
+  button.primary { background: var(--accent); color: #23104d; }
+  button:disabled { opacity: .45; cursor: default; }
+  .msg { margin-top: 12px; padding: 12px 14px; border-radius: 12px; display: none; white-space: pre-wrap; line-height: 1.45; }
+  .msg.on { display: block; } .msg.ok { background: rgba(47,168,79,.25); } .msg.bad { background: rgba(229,72,77,.25); }
+  .prompt { font: 14px/1.5 ui-monospace, Menlo, monospace; background: rgba(0,0,0,.3); border-radius: 12px; padding: 12px; color: #eee; white-space: pre-wrap; }
+  .q { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  .q:first-child { border-top: 0; }
+  .q b { display: block; } .q small { color: var(--muted); }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>QueGenius<span>.</span></h1>
+  <p>Maak je eigen quiz en zet hem op de <b>marktplaats</b>. Iedereen kan hem daarna spelen: kies op de tv bij <i>Vragen</i> voor <b>Marktplaats</b>.</p>
+
+  <h2>1. Laat een AI de quiz maken (of schrijf hem zelf)</h2>
+  <div class="card">
+    <p style="margin-top:0">Vul een onderwerp in en kopieer de opdracht naar ChatGPT, Claude of een andere AI. Die geeft je een JSON-bestand terug.</p>
+    <input type="text" id="topic" placeholder="Onderwerp, bijvoorbeeld: jaren 90, onze familie, voetbal, Harry Potter" maxlength="120">
+    <div class="prompt" id="prompt" style="margin-top:12px"></div>
+    <div class="row"><button id="copy">Opdracht kopiëren</button><a class="btn" href="/agents.md" target="_blank">Het formaat bekijken</a></div>
+  </div>
+
+  <h2>2. Plak de JSON hier</h2>
+  <div class="card">
+    <textarea id="json" spellcheck="false" placeholder='{ "name": "…", "questions": [ … ] }'></textarea>
+    <div class="row">
+      <button id="check">Controleren</button>
+      <button id="publish" class="primary" disabled>Publiceren</button>
+      <label class="btn">Bestand kiezen<input type="file" id="file" accept=".json,application/json" hidden></label>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <h2>Op de marktplaats</h2>
+  <div class="card" id="list"><span class="muted">Laden…</span></div>
+</main>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mine = () => { try { return JSON.parse(localStorage.getItem('qg_mine') || '{}'); } catch { return {}; } };
+const origin = location.origin;
+
+function renderPrompt() {
+  const topic = $('#topic').value.trim() || '<onderwerp>';
+  $('#prompt').textContent = `Lees ${origin}/agents.md en maak volgens die instructies een QueGenius-quiz over: ${topic}.\n` +
+    `Maak 25 vragen in het Nederlands, vooral "multiple", plus een paar "truefalse", "estimate" en "order". ` +
+    `Verdeel de moeilijkheid (level 1, 2 en 3). Controleer elk feit. Geef alleen de JSON terug.`;
+}
+$('#topic').addEventListener('input', renderPrompt); renderPrompt();
+$('#copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#prompt').textContent); $('#copy').textContent = 'Gekopieerd ✓'; }
+  catch { $('#copy').textContent = 'Kopiëren lukte niet: selecteer de tekst'; }
+  setTimeout(() => ($('#copy').textContent = 'Opdracht kopiëren'), 2000);
+});
+
+function msg(kind, text) { const m = $('#msg'); m.className = 'msg on ' + kind; m.textContent = text; }
+function body() {
+  let t = $('#json').value.trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/); // AI answers often wrap the JSON in a code block
+  if (fence) t = fence[1];
+  return t;
+}
+const KIND = { multiple: 'meerkeuze', truefalse: 'waar/niet waar', estimate: 'schatten', order: 'volgorde', picture: 'plaatje', vote: 'wie van ons' };
+async function post(path) {
+  const t = body();
+  try { JSON.parse(t); } catch (e) { msg('bad', 'Dit is geen geldige JSON: ' + e.message); return null; }
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: t });
+  const j = await r.json().catch(() => ({ errors: ['Onverwacht antwoord van de server.'] }));
+  if (!r.ok) { msg('bad', 'Nog niet goed:\n• ' + (j.errors || ['Onbekende fout']).join('\n• ')); $('#publish').disabled = true; return null; }
+  return j;
+}
+$('#check').addEventListener('click', async () => {
+  const j = await post('/api/market/validate');
+  if (!j) return;
+  msg('ok', `✓ "${j.name}": ${j.count} vragen (${Object.entries(j.kinds).map(([k, n]) => `${n} ${KIND[k] || k}`).join(', ')}). Klaar om te publiceren.`);
+  $('#publish').disabled = false;
+});
+$('#json').addEventListener('input', () => ($('#publish').disabled = true));
+$('#publish').addEventListener('click', async () => {
+  $('#publish').disabled = true;
+  const j = await post('/api/market');
+  if (!j) return;
+  const m = mine(); m[j.slug] = j.editToken; localStorage.setItem('qg_mine', JSON.stringify(m));
+  msg('ok', `🎉 Gepubliceerd! Kies op de tv bij Vragen voor "Marktplaats" om hem te spelen.\nVerwijderen kan hieronder, vanaf dit apparaat.`);
+  $('#json').value = '';
+  loadList();
+});
+$('#file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $('#json').value = await f.text(); $('#publish').disabled = true; msg('ok', 'Bestand geladen. Druk op Controleren.');
+});
+
+async function loadList() {
+  try {
+    const j = await (await fetch('/api/market')).json();
+    const m = mine();
+    $('#list').innerHTML = j.quizzes && j.quizzes.length ? j.quizzes.map((q) => `<div class="q"><div><b>${esc(q.name)}</b>
+      <small>${q.count} vragen · door ${esc(q.author)} · ${q.plays} keer gespeeld${q.description ? ' · ' + esc(q.description) : ''}</small></div>
+      ${m[q.slug] ? `<button data-del="${esc(q.slug)}">Verwijderen</button>` : ''}</div>`).join('')
+      : '<span class="muted">Nog geen quizzen. Wees de eerste!</span>';
+  } catch { $('#list').innerHTML = '<span class="muted">De marktplaats is even niet bereikbaar.</span>'; }
+}
+$('#list').addEventListener('click', async (e) => {
+  const slug = e.target.dataset && e.target.dataset.del; if (!slug) return;
+  if (!confirm('Deze quiz verwijderen?')) return;
+  const m = mine();
+  const r = await fetch('/api/market/' + slug, { method: 'DELETE', headers: { 'X-Edit-Token': m[slug] } });
+  if (r.ok) { delete m[slug]; localStorage.setItem('qg_mine', JSON.stringify(m)); }
+  loadList();
+});
+loadList();
+</script>
+</body>
+</html>

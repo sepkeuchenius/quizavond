@@ -26,7 +26,7 @@ const DIFFS = [['', 'Gemengd'], ['easy', 'Makkelijk'], ['medium', 'Gemiddeld'], 
 const DIFF_NL = { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk' };
 const COUNTS = [5, 10, 15, 20, 30];
 const MUSIC = [['Rustig', 0.45], ['Alleen tussendoor', 0.45], ['Zacht', 0.2], ['Uit', 0]]; // 'Alleen tussendoor': silent during questions
-const SOURCES = ['Nederlands', 'Engels (Open Trivia DB)'];
+const SOURCES = ['Nederlands', 'Engels (Open Trivia DB)', 'Marktplaats'];
 const MODES = ['Klassiek', 'Buzzer', 'Gemengd', 'Afvaller', 'Geen haast'];
 const JOKERS = ['Uit', '1 per speler', '2 per speler', '3 per speler'];
 const DOUBLE_PENALTY = 500; // a lost "dubbel of niks" costs this much
@@ -35,7 +35,8 @@ const OPT_INFO = {
   mode: [['🏁', 'Iedereen antwoordt tegelijk. Hoe sneller, hoe meer punten.'], ['🔔', 'Wie het eerst drukt mag antwoorden. Fout = −500 en de rest krijgt een kans.'],
     ['🔀', 'Per vraag een verrassing: de ene keer klassiek, de andere keer buzzer.'], ['💀', 'Fout of te laat? Dan lig je eruit. Wie blijft als laatste over?'],
     ['🐢', 'Goed = 1000 punten, hoe snel je bent maakt niet uit. Lekker rustig.']],
-  src: [['🇳🇱', 'Onze eigen vragen, met foto’s, muziek en spelletjes.'], ['🇬🇧', 'Duizenden Engelse vragen uit de Open Trivia DB.']],
+  src: [['🇳🇱', 'Onze eigen vragen, met foto’s, muziek en spelletjes.'], ['🇬🇧', 'Duizenden Engelse vragen uit de Open Trivia DB.'],
+    ['🛒', 'Quizzen die anderen hebben gemaakt. Zelf een quiz maken? Ga naar /maken op je telefoon of computer.']],
   diff: [['🎯', 'Van makkelijk naar moeilijk.'], ['🟢', 'Voor iedereen te doen.'], ['🟡', 'Even nadenken.'], ['🔴', 'Voor de echte kenners.']],
   count: COUNTS.map((n) => ['🔢', `Ongeveer ${Math.max(2, Math.round(n * 0.6))} minuten.`]),
   time: [['⚡', 'Snel, snel!'], ['⏱️', 'Vlot tempo.'], ['🙂', 'Genoeg tijd om na te denken.'], ['🐌', 'Alle tijd, ook voor lange vragen.']],
@@ -110,7 +111,7 @@ const S = {
   phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
   players: new Map(), // token -> player
   conns: new Map(), // connId -> token
-  settings: load('qa_settings', { mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, teams: 0, teampick: 0, teamscore: 0, final: 0, jokers: 0, music: 0 }),
+  settings: load('qa_settings', { mpick: [], mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, teams: 0, teampick: 0, teamscore: 0, final: 0, jokers: 0, music: 0 }),
   focus: 10,
   questions: [],
   qi: -1,
@@ -333,7 +334,8 @@ function settingDefs() {
   return [
     ['mode', 'Spelvorm', MODES],
     ['src', 'Vragen', SOURCES],
-    [nl ? 'ncat' : 'cat', 'Categorie', (nl ? NL_CATS : CATEGORIES).map((c) => c[1])],
+    S.settings.src === 2 ? ['market', 'Quiz', (S.market || []).map((q) => q.name)]
+      : [nl ? 'ncat' : 'cat', 'Categorie', (nl ? NL_CATS : CATEGORIES).map((c) => c[1])],
     ['diff', 'Moeilijkheid', DIFFS.map((d) => d[1])],
     ['count', 'Aantal vragen', COUNTS.map(String)],
     ['time', 'Tijd per vraag', TIMES.map((t) => t + ' sec')],
@@ -351,7 +353,7 @@ function renderSettings() {
   START = settingDefs().length;
   if (wasStart || S.focus > START) S.focus = START;
   const rows = settingDefs().map(([key, label, opts], i) =>
-    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span class="lbl">${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' || key === 'cat' ? catLabel() : esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span><span class="okhint">OK</span></span></div>`).join('');
+    `<div class="row ${S.focus === i ? 'focus' : ''}" data-i="${i}"><span class="lbl">${label}</span><span class="val"><span class="arrow">◀</span>${key === 'ncat' || key === 'cat' || key === 'market' ? catLabel() : esc(opts[st[key]] ?? opts[0])}<span class="arrow">▶</span><span class="okhint">OK</span></span></div>`).join('');
   const ready = connectedPlayers().length > 0, half = Math.ceil(START / 2);
   // Two columns of compact cards, filled top-to-bottom: ▲▼ walks down the left column, then the right.
   $('#settings').style.gridTemplateRows = `repeat(${half}, auto) auto`;
@@ -442,23 +444,39 @@ function ownPick() {
 }
 const catIdx = (slug) => NL_CATS.findIndex((c) => c[0] === slug);
 const tileName = (slug) => TILE_NAME[slug] || (NL_CATS[catIdx(slug)] || [, slug])[1];
+// Marketplace quizzes (summaries), fetched when the source is Marktplaats.
+async function loadMarket() {
+  try {
+    const j = await (await fetch('/api/market', { cache: 'no-store' })).json();
+    S.market = j.quizzes || [];
+  } catch { S.market = S.market || []; }
+  const keep = new Set(S.market.map((q) => q.slug));
+  S.settings.mpick = (S.settings.mpick || []).filter((x) => keep.has(x));
+  if (S.phase === 'lobby') renderSettings();
+  return S.market;
+}
 function catGroups() {
+  if (S.settings.src === 2) return [['Marktplaats — vink één of meer quizzen aan', (S.market || []).map((q) =>
+    ({ k: q.slug, name: q.name, icon: '🛒', sub: `${q.count} vragen · ${q.author}`, mix: false }))]];
   if (S.settings.src !== 0) return [['Open Trivia DB (Engels)', CATEGORIES.map((c, i) => ({ k: String(i), name: c[1], icon: i ? '❓' : '🎲', mix: true }))]];
   return NL_GROUPS.map(([title, slugs], g) => [title, slugs.filter((x) => catIdx(x) >= 0)
     .map((slug) => ({ k: slug, name: tileName(slug), icon: CAT_ICON[slug] || '❓', mix: g === 0 }))]);
 }
-function openPicker() {
-  const nl = S.settings.src === 0;
-  const cur = nl ? (NL_CATS[S.settings.ncat] || NL_CATS[0])[0] : String(S.settings.cat || 0);
-  const own = ownPick();
+async function openPicker() {
+  if (S.settings.src === 2) await loadMarket();
+  const mk = S.settings.src === 2, nl = S.settings.src === 0 || mk; // nl: multi-select with a Klaar button
+  const cur = mk ? '' : nl ? (NL_CATS[S.settings.ncat] || NL_CATS[0])[0] : String(S.settings.cat || 0);
+  const own = mk ? (S.settings.mpick || []).slice() : ownPick();
   // Ticked: your own selection, or the single category that is chosen now. A chosen mix starts with nothing ticked.
-  const sel = new Set(own || (nl && cur && cur[0] !== '@' ? [cur] : []));
-  S.picker = { sel, focus: own ? own[0] : cur };
+  const sel = new Set(own && own.length ? own : (nl && cur && cur[0] !== '@' ? [cur] : []));
+  S.picker = { sel, focus: own && own.length ? own[0] : mk ? ((S.market || [])[0] || {}).slug || '@done' : cur };
   const groups = catGroups();
-  $('#picker').innerHTML = `<div class="pk-title">Kies een categorie${nl ? '<span> — of vink er meerdere aan om ze te mixen</span>' : ''}</div>` +
+  $('#picker').innerHTML = `<div class="pk-title">${mk ? 'Kies een quiz van de marktplaats' : 'Kies een categorie'}${nl ? '<span> — of vink er meerdere aan om ze te mixen</span>' : ''}</div>` +
     groups.map(([title, tiles]) =>
-      `<div class="pk-group"><div class="pk-head">${esc(title)}</div><div class="pk-grid">${tiles.map((t) =>
-        `<div class="pk-tile ${t.mix ? 'mix' : 'tick'}" data-k="${esc(t.k)}"><span class="pk-ic">${t.icon}</span><span class="pk-nm">${esc(t.name)}</span>${t.mix ? '' : '<span class="pk-ck"></span>'}</div>`).join('')}</div></div>`).join('') +
+      `<div class="pk-group"><div class="pk-head">${esc(title)}</div><div class="pk-grid ${mk ? 'market' : ''}">${tiles.map((t) =>
+        `<div class="pk-tile ${t.mix ? 'mix' : 'tick'}" data-k="${esc(t.k)}"><span class="pk-ic">${t.icon}</span><span class="pk-nm">${esc(t.name)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>${t.mix ? '' : '<span class="pk-ck"></span>'}</div>`).join('')
+        || (mk ? `<div class="pk-empty">Nog geen quizzen op de marktplaats. Maak er een op <b>${esc(location.host)}/maken</b></div>` : '')}</div></div>`).join('') +
+    (mk ? `<div class="pk-make">Zelf een quiz maken (met hulp van AI)? Ga op je telefoon of computer naar <b>${esc(location.host)}/maken</b></div>` : '') +
     (nl ? `<div class="pk-done pk-tile" data-k="@done"><span id="pkSel"></span><b>Klaar ✓</b></div>` : '') +
     `<div class="pk-hint"><b>◀▲▼▶</b> kiezen &nbsp;·&nbsp; <b>OK</b> ${nl ? 'aan/uit vinken (een mix kies je meteen)' : 'kies'} &nbsp;·&nbsp; <b>Terug</b> annuleren</div>`;
   $('#picker').classList.add('on');
@@ -471,23 +489,27 @@ function pickerPaint() {
     el.classList.toggle('on', pk.sel.has(el.dataset.k));
   });
   const n = pk.sel.size, sel = $('#pkSel');
-  if (sel) sel.textContent = n ? `${n} gekozen: ${[...pk.sel].map(tileName).join(', ')}` : 'Nog niets aangevinkt';
-  if (!$('#picker').querySelector('.pk-tile.focus')) { pk.focus = $('#picker').querySelector('.pk-tile').dataset.k; pickerPaint(); }
+  const nameOf = (k) => (S.settings.src === 2 ? ((S.market || []).find((q) => q.slug === k) || {}).name || k : tileName(k));
+  if (sel) sel.textContent = n ? `${n} gekozen: ${[...pk.sel].map(nameOf).join(', ')}` : 'Nog niets aangevinkt';
+  const first = $('#picker').querySelector('.pk-tile');
+  if (first && !$('#picker').querySelector('.pk-tile.focus')) { pk.focus = first.dataset.k; pickerPaint(); }
 }
 function pickerOk() {
   const pk = S.picker, k = pk.focus, st = S.settings;
   if (pk.opt != null) {
     st[pk.key] = +k;
     if (pk.key === 'music') Music.setVolume(MUSIC[st.music][1]);
+    if (pk.key === 'src' && st.src === 2) loadMarket();
     return closePicker(true);
   }
   const tile = $('#picker').querySelector(`.pk-tile[data-k="${CSS.escape(k)}"]`);
   if (!tile) return;
-  if (st.src !== 0) { st.cat = +k; return closePicker(true); }
+  if (st.src === 1) { st.cat = +k; return closePicker(true); }
   if (tile.classList.contains('mix')) { st.ncat = catIdx(k); st.pick = null; return closePicker(true); }
   if (k === '@done') {
-    if (!pk.sel.size) return toast('Vink eerst een of meer categorieën aan (of kies een mix)');
+    if (!pk.sel.size) return toast(st.src === 2 ? 'Vink eerst een of meer quizzen aan' : 'Vink eerst een of meer categorieën aan (of kies een mix)');
     const list = [...pk.sel];
+    if (st.src === 2) { st.mpick = list; return closePicker(true); }
     if (list.length === 1) { st.ncat = catIdx(list[0]); st.pick = null; } else st.pick = list;
     return closePicker(true);
   }
@@ -535,6 +557,10 @@ function openOptPicker(i) {
 }
 function catLabel() {
   const st = S.settings, own = ownPick();
+  if (st.src === 2) {
+    const ps = (st.mpick || []).map((k) => (S.market || []).find((q) => q.slug === k)).filter(Boolean);
+    return ps.length === 0 ? '🛒 Kies een quiz…' : ps.length === 1 ? `🛒 ${esc(ps[0].name)}` : `🛒 Mix van ${ps.length} quizzen`;
+  }
   if (st.src !== 0) return esc((CATEGORIES[st.cat] || CATEGORIES[0])[1]);
   if (own) return `${own.slice(0, 4).map((x) => CAT_ICON[x] || '').join('')} Mix van ${own.length}`;
   const c = NL_CATS[st.ncat] || NL_CATS[0];
@@ -544,17 +570,26 @@ function catLabel() {
 function changeSetting(i, dir) {
   const st = S.settings;
   const [key, , opts] = settingDefs()[i];
+  if (key === 'market') {
+    const m = S.market || [];
+    if (!m.length) return toast('Nog geen quizzen op de marktplaats');
+    const at = m.findIndex((q) => q.slug === (st.mpick || [])[0]);
+    st.mpick = [m[((at < 0 ? -1 : at) + dir + m.length) % m.length].slug];
+    return saveSettings(), renderSettings();
+  }
   if (key === 'ncat' && ownPick()) st.pick = null; // cycling replaces a custom mix, starting from the current single choice
   st[key] = ((st[key] || 0) + dir + opts.length) % opts.length;
   saveSettings(); renderSettings();
   if (key === 'music') Music.setVolume(MUSIC[st.music][1]);
+  if (key === 'src' && st.src === 2) loadMarket();
 }
 
 /* ---------- Questions from the Dutch bank ---------- */
 const bankCache = {};
 async function bankFile(slug) {
   if (!bankCache[slug]) {
-    bankCache[slug] = fetch(`/vragen/${BANK_FILE[slug] || slug}.json`).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    const m = slug.match(/^m~([a-z0-9-]+)~([a-z]+)$/); // marketplace quiz: one part per question kind
+    bankCache[slug] = fetch(m ? `/api/market/${m[1]}/${m[2]}` : `/vragen/${BANK_FILE[slug] || slug}.json`).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     bankCache[slug].catch(() => delete bankCache[slug]);
   }
   return bankCache[slug];
@@ -568,11 +603,14 @@ async function nlQuestions() {
   const st = S.settings, amount = COUNTS[st.count];
   const own = ownPick();
   const chosen = NL_CATS[st.ncat] || NL_CATS[0];
-  let slugs = own ? own.slice() : MIXES[chosen[0]] ? MIXES[chosen[0]].slice() : chosen[0] ? [chosen[0]]
+  if (st.src === 2 && !(st.mpick || []).length) throw new Error('Kies eerst een quiz van de marktplaats (Categorie → OK).');
+  let slugs = st.src === 2 ? (st.mpick || []).flatMap((k) => (((S.market || []).find((q) => q.slug === k) || {}).parts || []).map((part) => `m~${k}~${part}`))
+    : own ? own.slice() : MIXES[chosen[0]] ? MIXES[chosen[0]].slice() : chosen[0] ? [chosen[0]]
     : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@' && !BANK_FILE[x] && x !== 'wie');
-  if (connectedPlayers().length < 3 && slugs.includes('wie')) { // voting on each other needs a few people
-    if (slugs.length === 1) throw new Error('Voor "Wie van ons…?" zijn minstens 3 spelers nodig.');
-    slugs = slugs.filter((x) => x !== 'wie');
+  const isVote = (x) => x === 'wie' || x.endsWith('~vote');
+  if (connectedPlayers().length < 3 && slugs.some(isVote)) { // voting on each other needs a few people
+    if (slugs.every(isVote)) throw new Error('Voor "Wie van ons…?" zijn minstens 3 spelers nodig.');
+    slugs = slugs.filter((x) => !isVote(x));
   }
   const files = await Promise.all(slugs.map((slug) => bankFile(slug)));
   const all = [];
@@ -662,6 +700,10 @@ function makeQuestion(x) {
     case 'animal': {
       const label = (q) => q[2];
       return build('Welk dier is dit?', r[2], distractors(x, label), { media: { kind: 'bird', src: r[1] }, after: r[2] });
+    }
+    case 'picture': { // marketplace: [lvl, imageUrl, question, correct, ...wrong]
+      const [, src, question, correct, ...wrong] = r;
+      return build(question || 'Wat zie je hier?', correct, wrong, { media: { kind: 'bird', src }, after: correct });
     }
     case 'estimate':
       return Object.assign(base, { kind: 'estimate', question: r[1], answer: r[2], unit: r[3] || '', timeMs: Math.max(S.baseLimit, 20000) });
@@ -845,7 +887,7 @@ async function startGame() {
   show('loading');
   sendAll({ type: 'lobby' });
   try {
-    const nl = S.settings.src === 0;
+    const nl = S.settings.src !== 1; // Dutch bank and marketplace use the same question format
     S.baseLimit = TIMES[S.settings.time] * 1000;
     const { list, fellBack } = nl ? await nlQuestions() : await fetchQuestions();
     if (S.phase !== 'loading') return; // cancelled
@@ -1497,7 +1539,7 @@ function onOk() {
     case 'lobby':
       if (S.picker) pickerOk();
       else if (S.focus === START) startGame();
-      else if (settingDefs()[S.focus][1] === 'Categorie') openPicker();
+      else if (['ncat', 'cat', 'market'].includes(settingDefs()[S.focus][0])) openPicker();
       else openOptPicker(S.focus);
       break;
     case 'error': startGame(); break;
@@ -1555,6 +1597,7 @@ window.tvBack = function () {
 if (!/[?&]app=1/.test(location.search)) addEventListener('keydown', (e) => { if (e.key === 'Escape') window.tvBack(); });
 
 /* ---------- Boot ---------- */
+if (S.settings.src === 2) loadMarket();
 setTimeout(() => $('#splash').classList.add('gone'), 3200); // splash screen, then the lobby
 fit();
 if (S.settings.musicV !== 2) { if (S.settings.music === 2) S.settings.music = 3; S.settings.musicV = 2; } // old list: 2 was 'Uit'
