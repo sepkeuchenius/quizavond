@@ -98,7 +98,7 @@ const MIXES = {
   '@spel': ['schatten', 'volgorde', 'waarniet', 'wie'],
 };
 const FEEST_SLUGS = MIXES['@feest'] = ['wie', 'schatten', 'volgorde', 'waarniet', 'nummers-hits', 'logos', 'vlaggen', 'nederland', 'filmtv', 'eten'];
-const TEAMS = [['Rood', '#c4394a', '🔴'], ['Blauw', '#2f62c9', '🔵'], ['Geel', '#cf9a1f', '🟡'], ['Groen', '#2a9461', '🟢']];
+const TEAMS = [['Rood', '#c4394a', '🔴'], ['Blauw', '#2b6f9e', '🔵'], ['Geel', '#cf9a1f', '🟡'], ['Groen', '#2a9461', '🟢']];
 const TEAM_OPTS = ['Uit', '2 teams', '3 teams', '4 teams'];
 const TEAM_PICK = ['Willekeurig', 'Zelf kiezen'];
 const TEAM_SCORE = ['Gemiddelde', 'Opgeteld'];
@@ -1521,7 +1521,7 @@ function showFinal() {
 }
 
 function confetti() {
-  const colors = ['#c4394a', '#2f62c9', '#cf9a1f', '#2a9461', '#ffffff', '#e0ad4c'];
+  const colors = ['#c4394a', '#2b6f9e', '#cf9a1f', '#2a9461', '#ffffff', '#e8a23c'];
   for (let i = 0; i < 120; i++) {
     const c = document.createElement('div');
     c.className = 'confetti';
