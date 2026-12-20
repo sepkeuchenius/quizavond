@@ -1,0 +1,210 @@
+{
+"name": "Dieren: reptielen & amfibieën",
+"type": "animal",
+"items": [
+[
+1,
+"/dieren/crocodylus-niloticus.jpg",
+"Nijlkrokodil",
+"Nile crocodile"
+],
+[
+1,
+"/dieren/chamaeleo-calyptratus.jpg",
+"Jemenkameleon",
+"Veiled chameleon"
+],
+[
+1,
+"/dieren/rana-temporaria.jpg",
+"Bruine kikker",
+"Common frog"
+],
+[
+1,
+"/dieren/chelonoidis-niger.jpg",
+"Galapagosreuzenschildpad",
+"Galápagos tortoise"
+],
+[
+1,
+"/dieren/ophiophagus-hannah.jpg",
+"Koningscobra",
+"King cobra"
+],
+[
+1,
+"/dieren/varanus-komodoensis.jpg",
+"Komodovaraan",
+"Komodo dragon"
+],
+[
+1,
+"/dieren/ambystoma-mexicanum.jpg",
+"Axolotl",
+"Axolotl"
+],
+[
+2,
+"/dieren/bufo-bufo.jpg",
+"Gewone pad",
+"Common toad"
+],
+[
+2,
+"/dieren/python-bivittatus.jpg",
+"Tijgerpython",
+"Burmese python"
+],
+[
+2,
+"/dieren/crotalus-adamanteus.jpg",
+"Diamantratelslang",
+"Eastern diamondback rattlesnake"
+],
+[
+2,
+"/dieren/vipera-berus.jpg",
+"Adder",
+"Adder"
+],
+[
+2,
+"/dieren/gekko-gecko.jpg",
+"Tokeh (gekko)",
+"Tokay gecko"
+],
+[
+2,
+"/dieren/alligator-mississippiensis.jpg",
+"Mississippialligator",
+"American alligator"
+],
+[
+2,
+"/dieren/salamandra-salamandra.jpg",
+"Vuursalamander",
+"Fire salamander"
+],
+[
+2,
+"/dieren/dendrobates-tinctorius.jpg",
+"Verfpijlgifkikker",
+"Dyeing dart frog"
+],
+[
+2,
+"/dieren/agalychnis-callidryas.jpg",
+"Roodoogmakikikker",
+"Red-eyed tree frog"
+],
+[
+2,
+"/dieren/eunectes-murinus.jpg",
+"Groene anaconda",
+"Green anaconda"
+],
+[
+2,
+"/dieren/dendroaspis-polylepis.jpg",
+"Zwarte mamba",
+"Black mamba"
+],
+[
+2,
+"/dieren/pogona-vitticeps.jpg",
+"Baardagame",
+"Central bearded dragon"
+],
+[
+2,
+"/dieren/trachemys-scripta.jpg",
+"Lettersierschildpad",
+"Trachemys scripta"
+],
+[
+3,
+"/dieren/natrix-natrix.jpg",
+"Ringslang",
+"Natrix natrix"
+],
+[
+3,
+"/dieren/anguis-fragilis.jpg",
+"Hazelworm",
+"Anguis fragilis"
+],
+[
+3,
+"/dieren/lacerta-agilis.jpg",
+"Zandhagedis",
+"Sand lizard"
+],
+[
+3,
+"/dieren/gavialis-gangeticus.jpg",
+"Gaviaal",
+"Gharial"
+],
+[
+3,
+"/dieren/triturus-cristatus.jpg",
+"Kamsalamander",
+"Triturus cristatus"
+],
+[
+3,
+"/dieren/hyla-arborea.jpg",
+"Boomkikker",
+"Hyla arborea"
+],
+[
+3,
+"/dieren/lithobates-catesbeianus.jpg",
+"Amerikaanse brulkikker",
+"Lithobates catesbeianus"
+],
+[
+3,
+"/dieren/basiliscus-plumifrons.jpg",
+"Helmbasilisk",
+"Plumed basilisk"
+],
+[
+3,
+"/dieren/chlamydosaurus-kingii.jpg",
+"Kraaghagedis",
+"Frill-necked Lizard"
+],
+[
+3,
+"/dieren/moloch-horridus.jpg",
+"Bergduivel",
+"Thorny devil"
+],
+[
+3,
+"/dieren/heloderma-suspectum.jpg",
+"Gilamonster",
+"Gila monster"
+],
+[
+3,
+"/dieren/naja-naja.jpg",
+"Brilslang",
+"Indian cobra"
+],
+[
+3,
+"/dieren/sphenodon-punctatus.jpg",
+"Brughagedis",
+"Sphenodon punctatus"
+],
+[
+3,
+"/dieren/dermochelys-coriacea.jpg",
+"Lederschildpad",
+"Leatherback sea turtle"
+]
+]
+}

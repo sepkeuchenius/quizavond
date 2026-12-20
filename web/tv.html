@@ -120,6 +120,8 @@
   .p2 .block { height: 300px; background: linear-gradient(#dfe3f0, #a8aec4); color: #3c4258; }
   .p3 .block { height: 210px; background: linear-gradient(#f0a46a, #b8642b); color: #4d2408; }
   .rest { text-align: center; font-size: 30px; color: var(--muted); margin-top: 24px; }
+  .rest.many { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px 24px; text-align: left; width: 1480px; margin: 18px auto 70px; }
+  .rest.many span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .footer-hint { position: absolute; right: 90px; bottom: 40px; font-size: 28px; color: var(--muted); }
   .credit { margin-top: auto; font-size: 24px; color: var(--muted); letter-spacing: .5px; }
   .credit b { color: var(--ink); font-weight: 800; }
@@ -229,6 +231,25 @@
   .tm b { font-size: 60px; line-height: 1.1; } .tm small { font-size: 24px; color: var(--muted); font-weight: 800; }
   .tm.lead { background: color-mix(in srgb, var(--tc) 30%, transparent); }
   #finalTeams .teams-row { margin: 20px auto 0; width: 1300px; }
+  /* Buzzer question (Gemengd): red intro bar and a red pill */
+  #question.buzzq .introbar i { background: var(--c0); }
+  #question.buzzq #qCat { background: var(--c0); color: #fff; }
+  /* Scoreboard with many players: compact columns */
+  .sb.multi { display: grid; width: 1740px; grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), auto);
+              grid-auto-flow: column; gap: 10px 22px; }
+  .sb.multi .sb-row { font-size: 30px; padding: 9px 20px; gap: 12px; border-radius: 16px; min-width: 0; }
+  .sb.multi .sb-row .pos { width: 46px; } .sb.multi .sb-row .av { font-size: 34px; }
+  .sb.multi .sb-row .nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+  .sb.multi .sb-row .delta { font-size: 22px; min-width: 70px; } .sb.multi .sb-row .sc { min-width: 80px; }
+  #scores .sb-title { margin-bottom: 30px; }
+  /* Pause */
+  #pauseOv { position: absolute; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center;
+             background: rgba(18,11,46,.82); backdrop-filter: blur(6px); }
+  #stage.paused #pauseOv { display: flex; }
+  #stage.paused .screen *, #stage.paused .screen { animation-play-state: paused !important; }
+  .pz-icon { font-size: 160px; line-height: 1; } .pz-title { font-size: 90px; font-weight: 900; margin-top: 10px; }
+  .pz-sub { font-size: 36px; color: var(--muted); margin-top: 20px; } .pz-sub b { color: var(--ink); background: var(--panel); padding: 4px 16px; border-radius: 10px; }
+  .footer-hint .pz { margin-left: 18px; }
 </style>
 </head>
 <body>
@@ -249,7 +270,7 @@
       <div class="settings" id="settings"></div>
       <div class="players-head"><span>Spelers</span><span class="muted" id="playerCount">0</span></div>
       <div class="players" id="players"></div>
-      <div class="hint">▲▼ kiezen &nbsp;·&nbsp; ◀▶ aanpassen &nbsp;·&nbsp; OK starten</div>
+      <div class="hint">▲▼ kiezen &nbsp;·&nbsp; ◀▶ aanpassen &nbsp;·&nbsp; OK starten &nbsp;·&nbsp; tijdens het spel ▲▼ = pauze</div>
     </div>
   </section>
 
@@ -292,8 +313,9 @@
 
   <section id="scores" class="screen">
     <div class="sb-title" id="sbTitle">Tussenstand</div>
+    <div id="sbTeams"></div>
     <div class="sb" id="sb"></div>
-    <div class="footer-hint"><b>OK</b> volgende</div>
+    <div class="footer-hint"><b>OK</b> volgende <span class="pz"><b>▲▼</b> pauze</span></div>
   </section>
 
   <section id="final" class="screen">
@@ -304,6 +326,7 @@
     <div class="footer-hint"><b>OK</b> nieuw spel</div>
   </section>
 
+  <div id="pauseOv"><div class="pz-icon">⏸</div><div class="pz-title">Gepauzeerd</div><div class="pz-sub"><b>OK</b> verder &nbsp;·&nbsp; <b>Terug</b> 2× stoppen</div></div>
   <div id="chat"></div>
   <div id="toast"></div>
 </div>

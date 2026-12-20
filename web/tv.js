@@ -27,7 +27,7 @@ const DIFF_NL = { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk' };
 const COUNTS = [5, 10, 15, 20, 30];
 const MUSIC = [['Aan', 0.5], ['Zacht', 0.2], ['Uit', 0]];
 const SOURCES = ['Nederlands', 'Engels (Open Trivia DB)'];
-const MODES = ['Klassiek', 'Buzzer'];
+const MODES = ['Klassiek', 'Buzzer', 'Gemengd']; // Gemengd: each multiple-choice question is randomly classic or buzzer
 const BUZZ_ANSWER_MS = 7000;  // time the buzzing player gets to pick an answer
 const BUZZ_PENALTY = 500;     // points lost for a wrong (or no) answer after buzzing
 // Dutch question bank: web/vragen/<slug>.json, written for Quizavond.
@@ -38,11 +38,16 @@ const NL_CATS = [
   ['@media', 'Beeld & geluid (mix)'], ['nummers-nl', 'Raad het nummer: NL'], ['nummers-hits', 'Raad het nummer: hits'],
   ['albums', 'Raad de albumhoes'], ['logos', 'Raad het logo'], ['vlaggen', 'Raad het land'],
   ['vogels', 'Vogels herkennen'], ['birds', 'Birds (English names)'],
+  ['vogels-lijken', 'Vogels: lijken op elkaar'], ['birds-alike', 'Birds: look-alikes (English)'],
   ['schatten', 'Schatten'], ['volgorde', 'Op volgorde'], ['waarniet', 'Waar of niet waar (snel)'], ['wie', 'Wie van ons…?'],
+  ['zoogdieren', 'Dieren: zoogdieren'], ['insecten', 'Dieren: insecten & spinnen'], ['zeedieren', 'Dieren: zee & vissen'],
+  ['reptielen', 'Dieren: reptielen & amfibieën'], ['@dieren', 'Dieren (mix, met vogels)'],
   ['@feest', 'Feestmix (alle soorten)'],
 ];
 const MEDIA_SLUGS = ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen', 'vogels'];
-const BANK_FILE = { birds: 'vogels' }; // same photos, English names
+const BANK_FILE = { birds: 'vogels', 'vogels-lijken': 'vogels', 'birds-alike': 'vogels' }; // same photos, other names/options
+const ALIKE = { 'vogels-lijken': 1, 'birds-alike': 1 }; // wrong answers come from the same bird group
+const DIEREN_SLUGS = ['zoogdieren', 'insecten', 'zeedieren', 'reptielen', 'vogels'];
 const FEEST_SLUGS = ['wie', 'schatten', 'volgorde', 'waarniet', 'nummers-hits', 'logos', 'vlaggen', 'nederland', 'filmtv', 'eten'];
 const TEAMS = [['Rood', '#e5484d', '🔴'], ['Blauw', '#2f7cf6', '🔵'], ['Geel', '#e8a400', '🟡']];
 const TEAM_OPTS = ['Uit', '2 teams', '3 teams'];
@@ -145,6 +150,9 @@ function onRoom(m) {
     S.players.clear(); S.conns.clear();
     if (S.phase !== 'lobby') toLobby();
   }
+  // A fresh connection means fresh connection ids: phones get 'tvreset' and rejoin, so forget the old ids.
+  S.conns.clear();
+  S.players.forEach((p) => (p.conn = null));
   S.room = m.code;
   try { localStorage.setItem('qa_room', JSON.stringify({ code: m.code, key: m.key })); } catch {}
   renderJoinInfo();
@@ -159,6 +167,7 @@ function sendAll(fn) { S.players.forEach((p) => sendTo(p, typeof fn === 'functio
 
 function onPlayerMsg(conn, d) {
   if (d.type === 'join') return onJoin(conn, d);
+  if (S.paused && d.type !== 'chat') return; // no answering while the game is paused
   const p = S.players.get(S.conns.get(conn));
   if (!p) return;
   if (d.type === 'answer') { if (S.buzzQ) onBuzzAnswer(p, d); else onAnswer(p, d); }
@@ -245,17 +254,20 @@ function syncPlayer(p) {
   if (teamOf(p)) sendTo(p, { type: 'team', team: teamOf(p) });
   switch (S.phase) {
     case 'lobby': case 'loading': case 'error': return sendTo(p, { type: 'lobby' });
-    case 'intro': return sendTo(p, { type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
+    case 'intro': sendTo(p, { type: 'get-ready', idx: S.qi + 1, total: S.questions.length }); break;
     case 'question':
-      if (S.buzzQ) return sendTo(p, S.buzz.current === p ? yourTurnPayload() : buzzerPayload(p));
-      if (S.answers.has(p.token)) return sendTo(p, { type: 'locked' });
-      return sendTo(p, questionPayload(p));
+      if (S.buzzQ) sendTo(p, S.buzz.current === p ? yourTurnPayload() : buzzerPayload(p));
+      else if (S.answers.has(p.token)) sendTo(p, { type: 'locked' });
+      else sendTo(p, questionPayload(p));
+      break;
     case 'wager':
-      if (S.wagers.has(p.token)) return sendTo(p, { type: 'locked', wager: S.wagers.get(p.token) });
-      return sendTo(p, wagerPayload(p));
-    case 'reveal': case 'scores': return sendTo(p, resultPayload(p));
+      if (S.wagers.has(p.token)) sendTo(p, { type: 'locked', wager: S.wagers.get(p.token) });
+      else sendTo(p, wagerPayload(p));
+      break;
+    case 'reveal': case 'scores': sendTo(p, resultPayload(p)); break;
     case 'final': return sendTo(p, finalPayload(p));
   }
+  if (S.paused) sendTo(p, { type: 'paused' });
 }
 
 /* ---------- Lobby ---------- */
@@ -307,6 +319,7 @@ function renderJoinInfo() {
 }
 
 function toLobby() {
+  unpauseQuietly();
   clearTimers();
   stopClip();
   S.phase = 'lobby';
@@ -349,7 +362,7 @@ function qid(slug, text) {
 async function nlQuestions() {
   const st = S.settings, amount = COUNTS[st.count];
   const chosen = NL_CATS[st.ncat] || NL_CATS[0];
-  let slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] === '@feest' ? FEEST_SLUGS : chosen[0] ? [chosen[0]]
+  let slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] === '@feest' ? FEEST_SLUGS : chosen[0] === '@dieren' ? DIEREN_SLUGS : chosen[0] ? [chosen[0]]
     : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@' && !BANK_FILE[x] && x !== 'wie');
   if (connectedPlayers().length < 3 && slugs.includes('wie')) { // voting on each other needs a few people
     if (slugs.length === 1) throw new Error('Voor "Wie van ons…?" zijn minstens 3 spelers nodig.');
@@ -357,7 +370,10 @@ async function nlQuestions() {
   }
   const files = await Promise.all(slugs.map((slug) => bankFile(slug)));
   const all = [];
-  files.forEach((f, i) => f.items.forEach((r) => all.push({ slug: slugs[i], file: f, r, id: qid(slugs[i], String(r[1]) + r[2]) })));
+  files.forEach((f, i) => f.items.forEach((r) => {
+    if (ALIKE[slugs[i]] && (r[4] === 'overig' || f.items.filter((o) => o[4] === r[4]).length < 4)) return; // only birds with look-alikes
+    all.push({ slug: slugs[i], file: f, r, id: qid(slugs[i], String(r[1]) + r[2]) });
+  }));
   const level = { easy: 1, medium: 2, hard: 3 }[DIFFS[st.diff][0]];
   let pool = level ? all.filter((x) => x.r[0] === level || x.r[0] === 0) : all; // level 0 = fits any difficulty
   let fellBack = false;
@@ -404,11 +420,11 @@ async function nlQuestions() {
   return { fellBack, list: pick.map(makeQuestion) };
 }
 
-// Three wrong options drawn from the same file (and the same group, for logos).
-function distractors(x, label, sameGroup) {
-  const mine = label(x.r);
-  const pool = shuffle(x.file.items.filter((r) => (!sameGroup || r[3] === x.r[3]) && label(r) !== mine))
-    .sort((a, b) => Math.abs(a[0] - x.r[0]) - Math.abs(b[0] - x.r[0])); // similar difficulty first
+// Three wrong options drawn from the same file: same group first (column groupIdx, if given), then similar difficulty.
+function distractors(x, label, groupIdx) {
+  const mine = label(x.r), g = groupIdx != null ? x.r[groupIdx] : null;
+  const pool = shuffle(x.file.items.filter((r) => label(r) !== mine)).sort((a, b) =>
+    (g != null ? (b[groupIdx] === g) - (a[groupIdx] === g) : 0) || Math.abs(a[0] - x.r[0]) - Math.abs(b[0] - x.r[0]));
   return [...new Set(pool.map(label))].slice(0, 3);
 }
 function makeQuestion(x) {
@@ -426,16 +442,20 @@ function makeQuestion(x) {
     }
     case 'logo': {
       const label = (q) => q[2];
-      return build('Welk merk is dit?', r[2], distractors(x, label, true), { media: { kind: 'logo', src: r[1] } });
+      return build('Welk merk is dit?', r[2], distractors(x, label, 3), { media: { kind: 'logo', src: r[1] } });
     }
     case 'album': {
       const label = (q) => q[3];
       return build('Van wie is dit album?', r[3], distractors(x, label), { media: { kind: 'album', src: r[1] }, after: `${r[2]} – ${r[3]}` });
     }
     case 'bird': {
-      const en = x.slug === 'birds', label = (q) => (en ? q[3] : q[2]);
-      return build(en ? 'Which bird is this?' : 'Welke vogel is dit?', label(r), distractors(x, label),
-        { cat: en ? 'Birds' : file.name, media: { kind: 'bird', src: r[1] }, after: en ? `${r[3]} (${r[2]})` : `${r[2]} (${r[3]})` });
+      const en = x.slug.startsWith('birds'), alike = !!ALIKE[x.slug], label = (q) => (en ? q[3] : q[2]);
+      return build(en ? 'Which bird is this?' : 'Welke vogel is dit?', label(r), distractors(x, label, alike ? 4 : null),
+        { cat: alike ? (en ? 'Birds: look-alikes' : 'Vogels: lijken op elkaar') : en ? 'Birds' : file.name, media: { kind: 'bird', src: r[1] }, after: en ? `${r[3]} (${r[2]})` : `${r[2]} (${r[3]})` });
+    }
+    case 'animal': {
+      const label = (q) => q[2];
+      return build('Welk dier is dit?', r[2], distractors(x, label), { media: { kind: 'bird', src: r[1] }, after: r[2] });
     }
     case 'estimate':
       return Object.assign(base, { kind: 'estimate', question: r[1], answer: r[2], unit: r[3] || '', timeMs: Math.max(S.baseLimit, 20000) });
@@ -626,6 +646,9 @@ async function startGame() {
     S.questions = nl ? list : list.map(normalize);
     if (fellBack) toast('Te weinig vragen voor die keuze, dus een bredere mix');
     S.buzzMode = S.settings.mode === 1;
+    S.mixMode = S.settings.mode === 2;
+    S.questions.forEach((q, i) => (q.buzz = i % 2 === 1)); // Gemengd: alternate, shuffled below
+    if (S.mixMode) shuffle(S.questions.map((q) => q.buzz)).forEach((b, i) => (S.questions[i].buzz = b));
     setupTeams();
     S.wagerDone = false;
     if (S.settings.final && S.questions.length > 1) { // last question becomes the all-or-nothing one; it must be multiple choice
@@ -648,7 +671,50 @@ async function startGame() {
 }
 
 /* ---------- Question flow ---------- */
-function clearTimers() { clearInterval(S.tick); clearTimeout(S.advanceTimer); S.tick = null; S.advanceTimer = null; }
+function clearTimers() { clearInterval(S.tick); clearTimeout(S.advanceTimer); S.tick = null; S.advanceTimer = null; S.adv = null; }
+// The "next step" timer, remembered so a pause can stop it and resume it with the time that was left.
+function later(fn, ms) { clearTimeout(S.advanceTimer); S.adv = { fn, due: performance.now() + ms }; S.advanceTimer = setTimeout(() => { S.adv = null; fn(); }, ms); }
+
+/* ---------- Pause (remote ▲/▼ or play/pause during a game) ---------- */
+const PAUSABLE = ['intro', 'question', 'reveal', 'scores', 'wager'];
+function pauseGame() {
+  if (S.paused || !PAUSABLE.includes(S.phase)) return;
+  S.paused = { at: performance.now(), left: S.adv ? Math.max(0, S.adv.due - performance.now()) : null, fn: S.adv && S.adv.fn, clip: !!(clip && !clip.paused) };
+  clearTimeout(S.advanceTimer); S.advanceTimer = null;
+  if (clip) clip.pause();
+  try { getAudio().suspend(); } catch {}
+  $('#stage').classList.add('paused');
+  sendAll({ type: 'paused' });
+}
+function resumeGame() {
+  const pz = S.paused;
+  if (!pz) return;
+  S.paused = null;
+  const d = performance.now() - pz.at;
+  S.qStart += d;
+  if (S.buzz && S.buzz.current) S.buzz.at += d;
+  if (S.wagerStart) S.wagerStart += d;
+  if (pz.fn) later(pz.fn, pz.left);
+  try { getAudio().resume(); } catch {}
+  if (pz.clip && clip) clip.play().catch(() => {});
+  $('#stage').classList.remove('paused');
+  S.players.forEach((p) => sendTo(p, resumePayload(p)));
+}
+function resumePayload(p) {
+  const now = performance.now(), m = { type: 'resumed' };
+  if (S.phase === 'question') {
+    if (S.buzzQ) m.leftMs = S.buzz.current === p ? BUZZ_ANSWER_MS - (now - S.buzz.at) : null;
+    else m.leftMs = S.limitMs - (now - S.qStart);
+  } else if (S.phase === 'wager') m.leftMs = WAGER_MS - (now - S.wagerStart);
+  if (m.leftMs != null) m.leftMs = Math.max(0, Math.round(m.leftMs));
+  return m;
+}
+function unpauseQuietly() { // leaving the game while paused
+  if (!S.paused) return;
+  S.paused = null;
+  try { getAudio().resume(); } catch {}
+  $('#stage').classList.remove('paused');
+}
 
 function nextQuestion() {
   clearTimers();
@@ -658,7 +724,7 @@ function nextQuestion() {
   if (S.qi >= S.questions.length) return showFinal();
   const q = S.questions[S.qi];
   S.limitMs = q.timeMs || S.baseLimit;
-  S.buzzQ = S.buzzMode && q.kind === 'multiple' && !q.wager;
+  S.buzzQ = (S.buzzMode || (S.mixMode && q.buzz)) && q.kind === 'multiple' && !q.wager;
   const intro = q.introMs || INTRO_MS;
   S.answers = new Map();
   S.phase = 'intro';
@@ -669,7 +735,8 @@ function nextQuestion() {
   // restart intro bar animation
   const bar = el.querySelector('.introbar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
   $('#qNum').textContent = `Vraag ${S.qi + 1} van ${S.questions.length}`;
-  $('#qCat').textContent = q.wager ? '💰 Alles of niets!' : [q.cat, q.diff].filter(Boolean).join(' · ');
+  $('#qCat').textContent = q.wager ? '💰 Alles of niets!' : [S.mixMode && q.kind === 'multiple' ? (S.buzzQ ? '🔔 Buzzer' : '✋ Iedereen') : '', q.cat, q.diff].filter(Boolean).join(' · ');
+  $('#question').classList.toggle('buzzq', !!S.buzzQ);
   $('#qText').textContent = q.question;
   el.classList.toggle('special', q.kind !== 'multiple');
   if (q.kind === 'multiple') {
@@ -685,8 +752,8 @@ function nextQuestion() {
   setupMedia(q);
   show('question');
   if (q.media && q.media.kind === 'song') Music.stop(); else { Music.play('question'); Music.hurry(false); }
-  sendAll({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
-  S.advanceTimer = setTimeout(openAnswers, intro);
+  sendAll({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length, buzz: !!S.buzzQ });
+  later(openAnswers, intro);
 }
 
 function openAnswers() {
@@ -702,6 +769,7 @@ function openAnswers() {
   sendAll(S.buzzQ ? buzzerPayload : questionPayload);
   let lastSec = -1;
   S.tick = setInterval(() => {
+    if (S.paused) return;
     if (S.buzzQ && S.buzz.current) { // clock is paused while someone answers
       const left = BUZZ_ANSWER_MS - (performance.now() - S.buzz.at);
       $('#buzzBar').style.width = Math.max(0, 100 * left / BUZZ_ANSWER_MS) + '%';
@@ -813,7 +881,7 @@ function reveal() {
   revealMedia(q);
   sfx.reveal();
   sendAll((p) => resultPayload(p));
-  S.advanceTimer = setTimeout(showScores, 5000);
+  later(showScores, 5000);
 }
 
 /* ---------- Buzzer mode: first to buzz may answer; wrong costs points and passes the turn ---------- */
@@ -999,6 +1067,7 @@ function showWager() {
   Music.play('scores');
   sendAll(wagerPayload);
   S.tick = setInterval(() => {
+    if (S.paused) return;
     const left = Math.max(0, WAGER_MS - (performance.now() - S.wagerStart));
     $('#wTimer').textContent = Math.ceil(left / 1000);
     if (left <= 0) finishWager();
@@ -1046,17 +1115,22 @@ function showScores() {
   stopClip(400);
   if (S.qi >= S.questions.length - 1) return showFinal();
   S.phase = 'scores';
-  const top = ranking().slice(0, S.teamCount ? 4 : 5);
+  const top = ranking(); // everyone; more players = more, smaller columns
+  const n = top.length, cols = n <= (S.teamCount ? 4 : 6) ? 1 : n <= 18 ? 2 : n <= 30 ? 3 : 4, rows = Math.ceil(n / cols);
+  const sb = $('#sb');
+  sb.className = 'sb' + (cols > 1 ? ' multi' : '');
+  sb.style.setProperty('--cols', cols); sb.style.setProperty('--rows', rows);
+  $('#sbTeams').innerHTML = teamsHtml();
   $('#sbTitle').textContent = `Tussenstand na vraag ${S.qi + 1}`;
-  $('#sb').innerHTML = teamsHtml() + top.map((p, i) =>
-    `<div class="sb-row ${i === 0 ? 'first' : ''}" style="animation-delay:${i * 90}ms">
+  sb.innerHTML = top.map((p, i) =>
+    `<div class="sb-row ${i === 0 ? 'first' : ''}" style="animation-delay:${Math.min(i, 12) * 70}ms">
       <span class="pos">${i + 1}</span><span class="av">${p.avatar}</span>
       <span class="nm">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
       <span class="delta ${p.last && p.last.points < 0 ? 'neg' : ''}">${p.last && p.last.points ? (p.last.points > 0 ? '+' : '') + p.last.points : ''}</span>
       <span class="sc">${p.score}</span></div>`).join('');
   show('scores');
   Music.play('scores');
-  S.advanceTimer = setTimeout(nextQuestion, 6000);
+  later(nextQuestion, 6000);
 }
 
 function finalPayload(p) {
@@ -1076,7 +1150,9 @@ function showFinal() {
       <span class="av">${p.avatar}</span><div class="nm">${esc(p.name)}</div><div class="sc">${p.score} punten</div></div>
       <div class="block">${i + 1}</div></div>`).join('');
   const rest = r.slice(3);
-  $('#rest').textContent = rest.map((p, i) => `${i + 4}. ${p.name} (${p.score})`).join('   ·   ');
+  $('#rest').classList.toggle('many', rest.length > 8);
+  $('#rest').style.fontSize = rest.length > 24 ? '20px' : rest.length > 8 ? '24px' : '';
+  $('#rest').innerHTML = rest.map((p, i) => `<span>${i + 4}. ${esc(p.name)} (${p.score})</span>`).join(rest.length > 8 ? '' : '   ·   ');
   const ts = S.teamCount ? teamScores() : null;
   $('#finalTitle').textContent = ts ? (ts[0].score === ts[1].score ? 'Gelijkspel tussen de teams!' : `${ts[0].icon} Team ${ts[0].name} wint!`) : 'En de winnaar is…';
   $('#finalTeams').innerHTML = ts ? teamsHtml() : '';
@@ -1103,6 +1179,7 @@ function confetti() {
 
 /* ---------- Remote control (D-pad) ---------- */
 function onOk() {
+  if (S.paused) return resumeGame();
   switch (S.phase) {
     case 'lobby':
       if (S.focus === START) startGame(); else changeSetting(S.focus, 1);
@@ -1121,7 +1198,11 @@ addEventListener('keydown', (e) => {
   const isOk = k === 'Enter' || k === ' ' || code === 13 || code === 23;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k) || isOk) e.preventDefault();
   if (isOk) { if (!e.repeat) onOk(); return; }
-  if (S.phase !== 'lobby') return;
+  const playPause = k === 'MediaPlayPause' || k === 'MediaPause' || k === 'MediaPlay' || code === 85 || code === 179 || code === 126 || code === 127;
+  if (S.phase !== 'lobby') {
+    if (!e.repeat && (playPause || k === 'ArrowUp' || k === 'ArrowDown')) { e.preventDefault(); if (S.paused) resumeGame(); else pauseGame(); }
+    return;
+  }
   if (k === 'ArrowUp') { S.focus = (S.focus + START) % (START + 1); renderSettings(); }
   else if (k === 'ArrowDown') { S.focus = (S.focus + 1) % (START + 1); renderSettings(); }
   else if (k === 'ArrowLeft' && S.focus < START) changeSetting(S.focus, -1);

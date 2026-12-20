@@ -34,6 +34,7 @@ $('#code').style.display = room ? 'none' : '';
 $('#code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 
 function show(id) {
+  $('#paused').classList.remove('on'); // a new screen means the game moved on (a 'paused' message follows if it is still paused)
   document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('on', el.id === id));
   updateChat();
 }
@@ -50,25 +51,39 @@ function setScore(s) {
 const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 
 /* ---------- Connection ---------- */
-let ws, retry = 0, stopped = false;
+let ws, retry = 0, stopped = false, connT = 0;
+// One reconnect timer at a time, so several failure paths can't start parallel retry loops.
+function connectSoon(ms) { clearTimeout(connT); connT = setTimeout(connect, ms); }
 function overlay(on, title, sub) {
   $('#offline').classList.toggle('on', on);
   if (title) $('#offTitle').textContent = title;
   if (sub) $('#offSub').textContent = sub;
 }
 function connect() {
+  clearTimeout(connT);
   if (!room) return;
+  if (ws && ws.readyState <= 1) { const old = ws; ws = null; old.onclose = null; try { old.close(); } catch {} }
   stopped = false;
   const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=player&room=${room}`);
   ws = sock;
-  sock.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch { return; } handle(m); };
+  sock.onmessage = (ev) => { lastSeen = Date.now(); let m; try { m = JSON.parse(ev.data); } catch { return; } handle(m); };
+  sock.onopen = () => { lastSeen = Date.now(); };
   sock.onclose = () => {
     if (ws !== sock || stopped) return;
     if (wantJoin) overlay(true, 'Verbinding kwijt…', 'We proberen het opnieuw.');
-    setTimeout(connect, Math.min(4000, 500 * 2 ** retry++));
+    connectSoon(Math.min(4000, 500 * 2 ** retry++));
   };
 }
+let noRoomTries = 0;
 function noRoom() {
+  // We were in this game: the TV or server is probably restarting. Keep trying for a couple of minutes.
+  if (store.get('qa_joined') === room && wantJoin && noRoomTries++ < 40) {
+    overlay(true, 'Wachten op de tv…', 'Het spel is even weg. We proberen opnieuw te verbinden.');
+    if (ws) { ws.onclose = null; ws = null; }
+    connectSoon(3000);
+    return;
+  }
+  noRoomTries = 0;
   stopped = true; roomOk = false; wantJoin = false; joined = false;
   overlay(false);
   $('#code').style.display = '';
@@ -80,10 +95,25 @@ function noRoom() {
 }
 function send(d) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(d)); }
 function sendJoin() { send({ type: 'join', name: myName, token }); }
-setInterval(() => send({ type: 'ping' }), 10000);
+// A socket can look open but be dead (phone slept, Wi-Fi switched). The server answers pings, so silence = reconnect.
+let lastSeen = Date.now();
+function forceReconnect() {
+  const s = ws; ws = null;
+  if (s) { s.onclose = null; try { s.close(); } catch {} }
+  connect();
+}
+function checkAlive() {
+  if (!room || stopped) return;
+  if (!ws || ws.readyState > 1) return connect();
+  if (ws.readyState === 1 && Date.now() - lastSeen > 25000) forceReconnect();
+}
+setInterval(() => { send({ type: 'ping' }); checkAlive(); }, 8000);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && room && !stopped && (!ws || ws.readyState > 1)) connect();
+  if (document.visibilityState !== 'visible') return;
+  send({ type: 'ping' });
+  if (ws && ws.readyState === 1 && Date.now() - lastSeen > 12000) forceReconnect(); else checkAlive();
 });
+addEventListener('online', checkAlive);
 
 $('#joinForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -104,7 +134,7 @@ $('#joinForm').addEventListener('submit', (e) => {
 /* ---------- Messages ---------- */
 function handle(m) {
   if (m.t === 'hello') {
-    retry = 0; roomOk = true;
+    retry = 0; roomOk = true; noRoomTries = 0;
     if (m.tv) overlay(false); else if (wantJoin) overlay(true, 'Wachten op de tv…', 'Staat Quizavond open op de tv?');
     if (wantJoin) sendJoin();
     return;
@@ -115,6 +145,7 @@ function handle(m) {
   if (m.t === 'tvreset') { overlay(false); joined = false; if (wantJoin) sendJoin(); return; }
   switch (m.type) {
     case 'joined':
+      store.set('qa_joined', room); noRoomTries = 0;
       joined = true; overlay(false); myName = m.name; setMe(m.name, m.avatar); buzz(30);
       break;
     case 'lobby':
@@ -126,13 +157,18 @@ function handle(m) {
       break;
     case 'get-ready':
       $('#waitTitle').textContent = `Vraag ${m.idx} van ${m.total}`;
-      $('#waitSub').textContent = 'Lees de vraag op de tv…';
+      $('#waitSub').textContent = m.buzz ? '🔔 Buzzervraag! Houd je vinger klaar…' : 'Lees de vraag op de tv…';
       show('wait');
       break;
     case 'question': closeChat(); return showQuestion(m);
     case 'buzzer': closeChat(); return showBuzzer(m);
     case 'wager': closeChat(); return showBet(m);
     case 'team': return setTeam(m.team);
+    case 'paused': cancelAnimationFrame(barRaf); $('#paused').classList.add('on'); closeChat(); return;
+    case 'resumed':
+      $('#paused').classList.remove('on');
+      if (m.leftMs != null && lastBar) runBar(lastBar.el, m.leftMs, lastBar.limitMs);
+      return;
     case 'your-turn': closeChat(); buzz([60, 40, 60]); return showQuestion(m, true);
     case 'locked': return showLocked(m);
     case 'result': return showResult(m);
@@ -228,18 +264,13 @@ function showQuestion(m, myTurn) {
     }, { once: true });
     grid.appendChild(b);
   });
-  const end = performance.now() + m.leftMs;
-  const bar = $('#tbar');
-  const step = () => {
-    const left = Math.max(0, end - performance.now());
-    bar.style.width = (100 * left / m.limitMs) + '%';
-    if (left > 0) barRaf = requestAnimationFrame(step);
-  };
-  cancelAnimationFrame(barRaf); step();
+  runBar($('#tbar'), m.leftMs, m.limitMs);
   show('question');
 }
 
+let lastBar = null; // { el, limitMs } of the countdown bar on screen, so a resume can restart it
 function runBar(el, leftMs, limitMs, paused) {
+  lastBar = { el, limitMs };
   cancelAnimationFrame(barRaf);
   const end = performance.now() + leftMs;
   const step = () => {
@@ -349,4 +380,6 @@ $('#chatForm').addEventListener('submit', (e) => {
 });
 $('#quick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendChat(b.textContent); });
 
+// Reopened or reloaded the page of a game we were in: join again straight away.
+if (room && myName && store.get('qa_joined') === room) { wantJoin = true; overlay(true, 'Verbinden…', 'Even geduld.'); }
 connect();

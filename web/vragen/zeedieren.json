@@ -1,0 +1,246 @@
+{
+"name": "Dieren: zee & vissen",
+"type": "animal",
+"items": [
+[
+1,
+"/dieren/carcharodon-carcharias.jpg",
+"Witte haai",
+"Great white shark"
+],
+[
+1,
+"/dieren/asterias-rubens.jpg",
+"Gewone zeester",
+"Asterias rubens"
+],
+[
+1,
+"/dieren/aurelia-aurita.jpg",
+"Oorkwal",
+"Aurelia aurita"
+],
+[
+1,
+"/dieren/hippocampus-kuda.jpg",
+"Zeepaardje",
+"Hippocampus kuda"
+],
+[
+1,
+"/dieren/amphiprion-ocellaris.jpg",
+"Clownvis",
+"Amphiprion ocellaris"
+],
+[
+1,
+"/dieren/carcinus-maenas.jpg",
+"Strandkrab",
+"Carcinus maenas"
+],
+[
+1,
+"/dieren/homarus-gammarus.jpg",
+"Europese zeekreeft",
+"Homarus gammarus"
+],
+[
+1,
+"/dieren/carassius-auratus.jpg",
+"Goudvis",
+"Goldfish"
+],
+[
+1,
+"/dieren/chelonia-mydas.jpg",
+"Soepschildpad",
+"Chelonia mydas"
+],
+[
+2,
+"/dieren/clupea-harengus.jpg",
+"Haring",
+"Clupea harengus"
+],
+[
+2,
+"/dieren/gadus-morhua.jpg",
+"Kabeljauw",
+"Gadus morhua"
+],
+[
+2,
+"/dieren/salmo-salar.jpg",
+"Zalm",
+"Atlantic salmon"
+],
+[
+2,
+"/dieren/anguilla-anguilla.jpg",
+"Paling",
+"European eel"
+],
+[
+2,
+"/dieren/esox-lucius.jpg",
+"Snoek",
+"Pike"
+],
+[
+2,
+"/dieren/perca-fluviatilis.jpg",
+"Baars",
+"European perch"
+],
+[
+2,
+"/dieren/cyprinus-carpio.jpg",
+"Karper",
+"Cyprinus carpio"
+],
+[
+2,
+"/dieren/scomber-scombrus.jpg",
+"Makreel",
+"Atlantic mackerel"
+],
+[
+2,
+"/dieren/thunnus-thynnus.jpg",
+"Blauwvintonijn",
+"Atlantic bluefin tuna"
+],
+[
+2,
+"/dieren/pleuronectes-platessa.jpg",
+"Schol",
+"Pleuronectes platessa"
+],
+[
+2,
+"/dieren/mobula-birostris.jpg",
+"Reuzenmanta",
+"Giant oceanic manta ray"
+],
+[
+2,
+"/dieren/xiphias-gladius.jpg",
+"Zwaardvis",
+"Swordfish"
+],
+[
+2,
+"/dieren/pygocentrus-nattereri.jpg",
+"Piranha",
+"Red-bellied piranha"
+],
+[
+2,
+"/dieren/sphyrna-mokarran.jpg",
+"Grote hamerhaai",
+"Great hammerhead"
+],
+[
+2,
+"/dieren/rhincodon-typus.jpg",
+"Walvishaai",
+"Whale shark"
+],
+[
+2,
+"/dieren/mytilus-edulis.jpg",
+"Mossel",
+"Mytilus edulis"
+],
+[
+2,
+"/dieren/ostrea-edulis.jpg",
+"Oester",
+"Ostrea edulis"
+],
+[
+2,
+"/dieren/crangon-crangon.jpg",
+"Grijze garnaal",
+"Crangon crangon"
+],
+[
+2,
+"/dieren/pagurus-bernhardus.jpg",
+"Heremietkreeft",
+"Pagurus bernhardus"
+],
+[
+2,
+"/dieren/paracanthurus-hepatus.jpg",
+"Blauwe doktersvis",
+"Paracanthurus hepatus"
+],
+[
+2,
+"/dieren/oncorhynchus-mykiss.jpg",
+"Regenboogforel",
+"Rainbow trout"
+],
+[
+3,
+"/dieren/raja-clavata.jpg",
+"Stekelrog",
+"Thornback ray"
+],
+[
+3,
+"/dieren/mola-mola.jpg",
+"Maanvis",
+"Ocean sunfish"
+],
+[
+3,
+"/dieren/loligo-vulgaris.jpg",
+"Pijlinktvis",
+"European squid"
+],
+[
+3,
+"/dieren/actinia-equina.jpg",
+"Paardenanemoon",
+"Beadlet anemone"
+],
+[
+3,
+"/dieren/pterois-volitans.jpg",
+"Koraalduivel",
+"Pterois volitans"
+],
+[
+3,
+"/dieren/sander-lucioperca.jpg",
+"Snoekbaars",
+"Zander"
+],
+[
+3,
+"/dieren/physalia-physalis.jpg",
+"Portugees oorlogsschip",
+"Portuguese man o' war"
+],
+[
+3,
+"/dieren/limulus-polyphemus.jpg",
+"Degenkrab",
+"Atlantic horseshoe crab"
+],
+[
+3,
+"/dieren/nautilus-pompilius.jpg",
+"Nautilus",
+"Nautilus pompilius"
+],
+[
+3,
+"/dieren/echinus-esculentus.jpg",
+"Eetbare zee-egel",
+"Echinus esculentus"
+]
+]
+}

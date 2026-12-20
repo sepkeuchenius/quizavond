@@ -46,7 +46,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' || /^\/[A-Za-z]{4}\/?$/.test(p)) return file(res, 'index.html'); // /ABCD → phone page for room ABCD
     const bank = p.match(/^\/vragen\/([a-z-]+)\.json$/); // Dutch question bank: one file per category
     if (bank) return file(res, path.join('vragen', bank[1].replace(/[^a-z-]/g, '') + '.json'));
-    const img = p.match(/^\/(logos|vlaggen|vogels)\/([a-z0-9-]+)\.(png|jpg)$/); // self-hosted logo, flag and bird images
+    const img = p.match(/^\/(logos|vlaggen|vogels|dieren)\/([a-z0-9-]+)\.(png|jpg)$/); // self-hosted logo, flag and bird images
     if (img) return file(res, path.join(img[1], img[2] + '.' + img[3]));
     const name = decodeURIComponent(p).replace(/^\/+/, '');
     if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return send(res, 404, 'text/plain', 'Not found');
@@ -124,11 +124,14 @@ wss.on('connection', (ws, req) => {
 
 function onTv(ws, q) {
   // Resume the same room after a reload or app restart, so phones stay connected.
-  let room = rooms.get((q.get('room') || '').toUpperCase());
-  if (!room || !q.get('key') || !timingSafeEq(q.get('key'), room.key)) {
+  const want = (q.get('room') || '').toUpperCase(), wantKey = q.get('key') || '';
+  let room = rooms.get(want);
+  if (!room || !wantKey || !timingSafeEq(wantKey, room.key)) {
     if (rooms.size >= MAX_ROOMS) { safe(ws, json({ t: 'full' })); return ws.close(); }
-    const code = newCode();
-    room = { code, key: crypto.randomBytes(16).toString('hex'), tv: null, players: new Map(), nextId: 1, goneAt: null };
+    // After a server restart the TV asks for its old room: give it back (same code), so phones can find it again.
+    const revive = !room && /^[A-Z]{4}$/.test(want) && /^[0-9a-f]{32}$/.test(wantKey);
+    const code = revive ? want : newCode();
+    room = { code, key: revive ? wantKey : crypto.randomBytes(16).toString('hex'), tv: null, players: new Map(), nextId: 1, goneAt: null };
     rooms.set(code, room);
     log('room created', code, 'rooms:', rooms.size);
   }
@@ -163,7 +166,8 @@ function onPlayer(ws, q) {
   safe(room.tv, json({ t: 'open', id }));
   ws.on('message', (buf) => {
     let o; try { o = JSON.parse(buf); } catch { return; }
-    if (!o || typeof o !== 'object' || Array.isArray(o) || o.type === 'ping') return;
+    if (o && o.type === 'ping') return safe(ws, '{"t":"pong"}'); // lets the phone notice a dead connection
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return;
     safe(room.tv, json({ t: 'msg', id, d: o }));
   });
   ws.on('close', () => {

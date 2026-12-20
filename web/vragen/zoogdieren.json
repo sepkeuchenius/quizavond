@@ -1,0 +1,456 @@
+{
+"name": "Dieren: zoogdieren",
+"type": "animal",
+"items": [
+[
+1,
+"/dieren/panthera-leo.jpg",
+"Leeuw",
+"Lion"
+],
+[
+1,
+"/dieren/panthera-tigris.jpg",
+"Tijger",
+"Tiger"
+],
+[
+1,
+"/dieren/loxodonta-africana.jpg",
+"Afrikaanse olifant",
+"African bush elephant"
+],
+[
+1,
+"/dieren/giraffa-camelopardalis.jpg",
+"Giraffe",
+"Northern giraffe"
+],
+[
+1,
+"/dieren/equus-quagga.jpg",
+"Zebra",
+"Equus quagga"
+],
+[
+1,
+"/dieren/ursus-maritimus.jpg",
+"IJsbeer",
+"Ursus maritimus"
+],
+[
+1,
+"/dieren/ursus-arctos.jpg",
+"Bruine beer",
+"Brown bear"
+],
+[
+1,
+"/dieren/ailuropoda-melanoleuca.jpg",
+"Reuzenpanda",
+"Giant panda"
+],
+[
+1,
+"/dieren/osphranter-rufus.jpg",
+"Rode reuzenkangoeroe",
+"Osphranter rufus"
+],
+[
+1,
+"/dieren/phascolarctos-cinereus.jpg",
+"Koala",
+"Koala"
+],
+[
+1,
+"/dieren/hippopotamus-amphibius.jpg",
+"Nijlpaard",
+"Nile hippopotamus"
+],
+[
+1,
+"/dieren/ceratotherium-simum.jpg",
+"Witte neushoorn",
+"White rhinoceros"
+],
+[
+1,
+"/dieren/gorilla-gorilla.jpg",
+"Gorilla",
+"Gorilla gorilla"
+],
+[
+1,
+"/dieren/pan-troglodytes.jpg",
+"Chimpansee",
+"Chimpanzee"
+],
+[
+1,
+"/dieren/vulpes-vulpes.jpg",
+"Vos",
+"Red fox"
+],
+[
+1,
+"/dieren/erinaceus-europaeus.jpg",
+"Egel",
+"European hedgehog"
+],
+[
+1,
+"/dieren/sciurus-vulgaris.jpg",
+"Eekhoorn",
+"Eurasian Red Squirrel"
+],
+[
+1,
+"/dieren/oryctolagus-cuniculus.jpg",
+"Konijn",
+"Poponejo"
+],
+[
+1,
+"/dieren/capreolus-capreolus.jpg",
+"Ree",
+"Roe deer"
+],
+[
+1,
+"/dieren/tursiops-truncatus.jpg",
+"Tuimelaar (dolfijn)",
+"Common bottlenose dolphin"
+],
+[
+1,
+"/dieren/canis-lupus.jpg",
+"Wolf",
+"Grey wolf"
+],
+[
+1,
+"/dieren/procyon-lotor.jpg",
+"Wasbeer",
+"Raccoon"
+],
+[
+2,
+"/dieren/camelus-bactrianus.jpg",
+"Kameel",
+"Camelus bactrianus"
+],
+[
+2,
+"/dieren/camelus-dromedarius.jpg",
+"Dromedaris",
+"Camelus dromedarius"
+],
+[
+2,
+"/dieren/acinonyx-jubatus.jpg",
+"Jachtluipaard",
+"Cheetah"
+],
+[
+2,
+"/dieren/panthera-pardus.jpg",
+"Luipaard",
+"Leopard"
+],
+[
+2,
+"/dieren/panthera-onca.jpg",
+"Jaguar",
+"Jaguar"
+],
+[
+2,
+"/dieren/lynx-lynx.jpg",
+"Lynx",
+"Eurasian lynx"
+],
+[
+2,
+"/dieren/meles-meles.jpg",
+"Das",
+"Eurasian badger"
+],
+[
+2,
+"/dieren/castor-fiber.jpg",
+"Bever",
+"Castor fiber"
+],
+[
+2,
+"/dieren/lutra-lutra.jpg",
+"Otter",
+"Eurasian otter"
+],
+[
+2,
+"/dieren/cervus-elaphus.jpg",
+"Edelhert",
+"Red deer"
+],
+[
+2,
+"/dieren/dama-dama.jpg",
+"Damhert",
+"Dama dama"
+],
+[
+2,
+"/dieren/sus-scrofa.jpg",
+"Wild zwijn",
+"Wild boar"
+],
+[
+2,
+"/dieren/lepus-europaeus.jpg",
+"Haas",
+"Lepus europaeus"
+],
+[
+2,
+"/dieren/phoca-vitulina.jpg",
+"Gewone zeehond",
+"Phoca vitulina"
+],
+[
+2,
+"/dieren/odobenus-rosmarus.jpg",
+"Walrus",
+"Walrus"
+],
+[
+2,
+"/dieren/pongo-pygmaeus.jpg",
+"Orang-oetan",
+"Bornean orangutan"
+],
+[
+2,
+"/dieren/suricata-suricatta.jpg",
+"Stokstaartje",
+"Meerkat"
+],
+[
+2,
+"/dieren/bradypus-variegatus.jpg",
+"Luiaard",
+"Brown-throated three-toed sloth"
+],
+[
+2,
+"/dieren/dasypus-novemcinctus.jpg",
+"Gordeldier",
+"Nine-banded armadillo"
+],
+[
+2,
+"/dieren/talpa-europaea.jpg",
+"Mol",
+"European Mole"
+],
+[
+2,
+"/dieren/crocuta-crocuta.jpg",
+"Gevlekte hyena",
+"Crocuta crocuta"
+],
+[
+2,
+"/dieren/lama-glama.jpg",
+"Lama",
+"Llama"
+],
+[
+2,
+"/dieren/vicugna-pacos.jpg",
+"Alpaca",
+"Vicugna pacos"
+],
+[
+2,
+"/dieren/rangifer-tarandus.jpg",
+"Rendier",
+"Rangifer tarandus"
+],
+[
+2,
+"/dieren/alces-alces.jpg",
+"Eland",
+"Moose"
+],
+[
+2,
+"/dieren/bison-bison.jpg",
+"Bizon",
+"American bison"
+],
+[
+2,
+"/dieren/megaptera-novaeangliae.jpg",
+"Bultrug",
+"Humpback whale"
+],
+[
+2,
+"/dieren/orcinus-orca.jpg",
+"Orka",
+"Orcinus orca"
+],
+[
+3,
+"/dieren/bison-bonasus.jpg",
+"Wisent",
+"Bison bonasus"
+],
+[
+3,
+"/dieren/okapia-johnstoni.jpg",
+"Okapi",
+"Okapia johnstoni"
+],
+[
+3,
+"/dieren/tapirus-terrestris.jpg",
+"Laaglandtapir",
+"South American tapir"
+],
+[
+3,
+"/dieren/tachyglossus-aculeatus.jpg",
+"Mierenegel",
+"Short-beaked echidna"
+],
+[
+3,
+"/dieren/ornithorhynchus-anatinus.jpg",
+"Vogelbekdier",
+"Platypus"
+],
+[
+3,
+"/dieren/myrmecophaga-tridactyla.jpg",
+"Reuzenmiereneter",
+"Giant anteater"
+],
+[
+3,
+"/dieren/orycteropus-afer.jpg",
+"Aardvarken",
+"Aardvark"
+],
+[
+3,
+"/dieren/vulpes-zerda.jpg",
+"Fennek",
+"Vulpes zerda"
+],
+[
+3,
+"/dieren/ailurus-fulgens.jpg",
+"Rode panda",
+"Red Panda"
+],
+[
+3,
+"/dieren/hydrochoerus-hydrochaeris.jpg",
+"Capibara",
+"Capybara"
+],
+[
+3,
+"/dieren/martes-foina.jpg",
+"Steenmarter",
+"Beech marten"
+],
+[
+3,
+"/dieren/martes-martes.jpg",
+"Boommarter",
+"European pine marten"
+],
+[
+3,
+"/dieren/mustela-erminea.jpg",
+"Hermelijn",
+"Mustela erminea"
+],
+[
+3,
+"/dieren/mustela-nivalis.jpg",
+"Wezel",
+"Mustela nivalis"
+],
+[
+3,
+"/dieren/mustela-putorius.jpg",
+"Bunzing",
+"Mustela putorius"
+],
+[
+3,
+"/dieren/rupicapra-rupicapra.jpg",
+"Gems",
+"Chamois"
+],
+[
+3,
+"/dieren/capra-ibex.jpg",
+"Steenbok",
+"Capra ibex"
+],
+[
+3,
+"/dieren/connochaetes-taurinus.jpg",
+"Gnoe",
+"Blue wildebeest"
+],
+[
+3,
+"/dieren/aepyceros-melampus.jpg",
+"Impala",
+"Impala"
+],
+[
+3,
+"/dieren/pan-paniscus.jpg",
+"Bonobo",
+"Bonobo"
+],
+[
+3,
+"/dieren/mandrillus-sphinx.jpg",
+"Mandril",
+"Mandrill"
+],
+[
+3,
+"/dieren/lemur-catta.jpg",
+"Ringstaartmaki",
+"Ring-tailed lemur"
+],
+[
+3,
+"/dieren/sarcophilus-harrisii.jpg",
+"Tasmaanse duivel",
+"Tasmanian devil"
+],
+[
+3,
+"/dieren/vombatus-ursinus.jpg",
+"Wombat",
+"Common wombat"
+],
+[
+3,
+"/dieren/monodon-monoceros.jpg",
+"Narwal",
+"Narwhal"
+]
+]
+}

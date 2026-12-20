@@ -1,0 +1,240 @@
+{
+"name": "Dieren: insecten & spinnen",
+"type": "animal",
+"items": [
+[
+1,
+"/dieren/apis-mellifera.jpg",
+"Honingbij",
+"Apis mellifera"
+],
+[
+1,
+"/dieren/coccinella-septempunctata.jpg",
+"Zevenstippelig lieveheersbeestje",
+"Coccinella septempunctata"
+],
+[
+1,
+"/dieren/vespula-vulgaris.jpg",
+"Gewone wesp",
+"Vespula vulgaris"
+],
+[
+1,
+"/dieren/bombus-terrestris.jpg",
+"Aardhommel",
+"Bombus terrestris"
+],
+[
+1,
+"/dieren/aglais-io.jpg",
+"Dagpauwoog",
+"Aglais io"
+],
+[
+1,
+"/dieren/mantis-religiosa.jpg",
+"Bidsprinkhaan",
+"European mantis"
+],
+[
+1,
+"/dieren/musca-domestica.jpg",
+"Huisvlieg",
+"Musca domestica"
+],
+[
+1,
+"/dieren/araneus-diadematus.jpg",
+"Kruisspin",
+"Araneus diadematus"
+],
+[
+2,
+"/dieren/formica-rufa.jpg",
+"Rode bosmier",
+"Formica rufa"
+],
+[
+2,
+"/dieren/papilio-machaon.jpg",
+"Koninginnenpage",
+"Papilio machaon"
+],
+[
+2,
+"/dieren/vanessa-atalanta.jpg",
+"Atalanta",
+"Vanessa atalanta"
+],
+[
+2,
+"/dieren/aglais-urticae.jpg",
+"Kleine vos",
+"Aglais urticae"
+],
+[
+2,
+"/dieren/gonepteryx-rhamni.jpg",
+"Citroenvlinder",
+"Gonepteryx rhamni"
+],
+[
+2,
+"/dieren/danaus-plexippus.jpg",
+"Monarchvlinder",
+"Danaus plexippus"
+],
+[
+2,
+"/dieren/pieris-brassicae.jpg",
+"Groot koolwitje",
+"Pieris brassicae"
+],
+[
+2,
+"/dieren/tettigonia-viridissima.jpg",
+"Grote groene sabelsprinkhaan",
+"Tettigonia viridissima"
+],
+[
+2,
+"/dieren/lucanus-cervus.jpg",
+"Vliegend hert",
+"Lucanus cervus"
+],
+[
+2,
+"/dieren/melolontha-melolontha.jpg",
+"Meikever",
+"Melolontha melolontha"
+],
+[
+2,
+"/dieren/periplaneta-americana.jpg",
+"Amerikaanse kakkerlak",
+"Periplaneta americana"
+],
+[
+2,
+"/dieren/culex-pipiens.jpg",
+"Steekmug",
+"Culex pipiens"
+],
+[
+2,
+"/dieren/latrodectus-mactans.jpg",
+"Zwarte weduwe",
+"Black widow spider"
+],
+[
+2,
+"/dieren/brachypelma-hamorii.jpg",
+"Mexicaanse roodknievogelspin",
+"Brachypelma hamorii"
+],
+[
+2,
+"/dieren/pandinus-imperator.jpg",
+"Keizerschorpioen",
+"Emperor scorpion"
+],
+[
+2,
+"/dieren/ixodes-ricinus.jpg",
+"Teek",
+"Ixodes ricinus"
+],
+[
+2,
+"/dieren/forficula-auricularia.jpg",
+"Oorwurm",
+"Forficula auricularia"
+],
+[
+2,
+"/dieren/vespa-crabro.jpg",
+"Hoornaar",
+"Vespa crabro"
+],
+[
+2,
+"/dieren/gryllus-campestris.jpg",
+"Veldkrekel",
+"Gryllus campestris"
+],
+[
+3,
+"/dieren/libellula-depressa.jpg",
+"Platbuik",
+"Broad-bodied Chaser"
+],
+[
+3,
+"/dieren/lampyris-noctiluca.jpg",
+"Grote glimworm",
+"Lampyris noctiluca"
+],
+[
+3,
+"/dieren/phalangium-opilio.jpg",
+"Hooiwagen",
+"Phalangium opilio"
+],
+[
+3,
+"/dieren/acherontia-atropos.jpg",
+"Doodshoofdvlinder",
+"Acherontia atropos"
+],
+[
+3,
+"/dieren/vespa-velutina.jpg",
+"Aziatische hoornaar",
+"Vespa velutina"
+],
+[
+3,
+"/dieren/chrysoperla-carnea.jpg",
+"Gaasvlieg",
+"Chrysoperla carnea"
+],
+[
+3,
+"/dieren/vanessa-cardui.jpg",
+"Distelvlinder",
+"Vanessa cardui"
+],
+[
+3,
+"/dieren/anthocharis-cardamines.jpg",
+"Oranjetipje",
+"Anthocharis cardamines"
+],
+[
+3,
+"/dieren/attacus-atlas.jpg",
+"Atlasvlinder",
+"Attacus atlas"
+],
+[
+3,
+"/dieren/morpho-menelaus.jpg",
+"Blauwe morpho",
+"Morpho menelaus"
+],
+[
+3,
+"/dieren/aeshna-cyanea.jpg",
+"Blauwe glazenmaker",
+"Southern hawker"
+],
+[
+3,
+"/dieren/episyrphus-balteatus.jpg",
+"Pyjamazweefvlieg",
+"Episyrphus balteatus"
+]
+]
+}
