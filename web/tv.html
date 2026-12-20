@@ -35,8 +35,8 @@
   .join-card .or b { color: #1b1240; }
   .join-card .code { font-size: 92px; font-weight: 900; letter-spacing: 18px; color: #4b2bd1; line-height: 1.05; margin-top: 4px; padding-left: 18px; }
   .lobby-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .settings { display: grid; gap: 10px; margin-top: 10px; }
-  .row { display: flex; align-items: center; justify-content: space-between; padding: 14px 30px; border-radius: 22px;
+  .settings { display: grid; gap: 8px; margin-top: 6px; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 10px 30px; border-radius: 20px;
          background: var(--panel); border: 3px solid transparent; font-size: 34px; font-weight: 700; cursor: pointer; }
   .row .val { display: flex; align-items: center; gap: 22px; font-weight: 900; }
   .row .arrow { opacity: 0; color: var(--accent); }
@@ -174,6 +174,21 @@
   .eq b:nth-child(2) { animation-delay: -.3s !important; } .eq b:nth-child(3) { animation-delay: -.6s !important; }
   .eq b:nth-child(4) { animation-delay: -.15s !important; } .eq b:nth-child(5) { animation-delay: -.45s !important; }
   @keyframes eq { from { height: 15%; } to { height: 100%; } }
+
+  /* Buzzer mode */
+  #question { position: relative; }
+  .buzz-banner { position: absolute; left: 50%; top: 300px; transform: translate(-50%, 0) scale(.6); opacity: 0; pointer-events: none;
+                 background: #fff; color: #1b1240; border-radius: 34px; padding: 26px 70px 30px; text-align: center; min-width: 760px;
+                 box-shadow: 0 0 0 10px var(--accent), 0 30px 80px rgba(0,0,0,.6); transition: transform .25s cubic-bezier(.3,1.6,.5,1), opacity .2s; z-index: 5; }
+  .buzz-banner.on { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  .bz-top { font-size: 34px; font-weight: 800; color: #6a5fa0; }
+  .bz-who { font-size: 76px; font-weight: 900; margin: 6px 0 18px; display: flex; align-items: center; justify-content: center; gap: 24px; }
+  .bz-who .av { font-size: 90px; }
+  .bz-bar { height: 16px; border-radius: 8px; background: #e6e1f7; overflow: hidden; }
+  .bz-bar i { display: block; height: 100%; width: 100%; background: var(--accent); }
+  .ans.out { opacity: .3; text-decoration: line-through; position: relative; }
+  .ans .who { position: absolute; right: 26px; top: 10px; font-size: 28px; text-decoration: none; background: rgba(0,0,0,.35); padding: 2px 14px; border-radius: 14px; }
+  .sb-row .delta.neg { color: #ff6b6b; }
 </style>
 </head>
 <body>
@@ -220,9 +235,10 @@
     <div class="qmid">
       <div class="timer" id="timer"><span id="timerNum">20</span></div>
       <div class="qmedia" id="qMedia"></div>
-      <div class="answered"><b id="answeredNum">0</b>antwoorden</div>
+      <div class="answered"><b id="answeredNum">0</b><span id="answeredLbl">antwoorden</span></div>
     </div>
     <div class="answers" id="answers"></div>
+    <div class="buzz-banner" id="buzzBanner"><div class="bz-top">🔔 Eerst gedrukt</div><div class="bz-who" id="buzzWho"></div><div class="bz-bar"><i id="buzzBar"></i></div></div>
   </section>
 
   <section id="scores" class="screen">

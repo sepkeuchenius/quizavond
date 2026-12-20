@@ -27,6 +27,9 @@ const DIFF_NL = { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk' };
 const COUNTS = [5, 10, 15, 20, 30];
 const MUSIC = [['Aan', 0.5], ['Zacht', 0.2], ['Uit', 0]];
 const SOURCES = ['Nederlands', 'Engels (Open Trivia DB)'];
+const MODES = ['Klassiek', 'Buzzer'];
+const BUZZ_ANSWER_MS = 7000;  // time the buzzing player gets to pick an answer
+const BUZZ_PENALTY = 500;     // points lost for a wrong (or no) answer after buzzing
 // Dutch question bank: web/vragen/<slug>.json, written for Quizavond.
 const NL_CATS = [
   ['', 'Alles door elkaar'], ['nederland', 'Nederland'], ['geschiedenis', 'Geschiedenis'], ['aardrijkskunde', 'Aardrijkskunde'],
@@ -45,8 +48,8 @@ const S = {
   phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
   players: new Map(), // token -> player
   conns: new Map(), // connId -> token
-  settings: load('qa_settings', { src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, music: 0 }),
-  focus: 6,
+  settings: load('qa_settings', { mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, music: 0 }),
+  focus: 7,
   questions: [],
   qi: -1,
   qStart: 0,
@@ -103,6 +106,8 @@ function beep(freq, dur = 0.12, type = 'sine', vol = 0.15, when = 0) {
   } catch {}
 }
 const sfx = {
+  buzz: () => { beep(220, 0.25, 'square', 0.18); beep(330, 0.3, 'square', 0.14, 0.08); },
+  wrong: () => { beep(200, 0.18, 'sawtooth', 0.12); beep(140, 0.35, 'sawtooth', 0.12, 0.15); },
   join: () => { beep(660, 0.08); beep(990, 0.12, 'sine', 0.12, 0.08); },
   tick: () => beep(1200, 0.05, 'square', 0.05),
   go: () => { beep(523, 0.1); beep(784, 0.18, 'sine', 0.15, 0.1); },
@@ -149,7 +154,8 @@ function onPlayerMsg(conn, d) {
   if (d.type === 'join') return onJoin(conn, d);
   const p = S.players.get(S.conns.get(conn));
   if (!p) return;
-  if (d.type === 'answer') onAnswer(p, d);
+  if (d.type === 'answer') { if (S.buzzMode) onBuzzAnswer(p, d); else onAnswer(p, d); }
+  else if (d.type === 'buzz') onBuzz(p, d);
   else if (d.type === 'chat') onChat(p, d);
 }
 
@@ -231,6 +237,7 @@ function syncPlayer(p) {
     case 'lobby': case 'loading': case 'error': return sendTo(p, { type: 'lobby' });
     case 'intro': return sendTo(p, { type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
     case 'question':
+      if (S.buzzMode) return sendTo(p, S.buzz.current === p ? yourTurnPayload() : buzzerPayload(p));
       if (S.answers.has(p.token)) return sendTo(p, { type: 'locked' });
       return sendTo(p, questionPayload());
     case 'reveal': case 'scores': return sendTo(p, resultPayload(p));
@@ -243,6 +250,7 @@ function syncPlayer(p) {
 function settingDefs() {
   const nl = S.settings.src === 0;
   return [
+    ['mode', 'Spelvorm', MODES],
     ['src', 'Vragen', SOURCES],
     [nl ? 'ncat' : 'cat', 'Categorie', (nl ? NL_CATS : CATEGORIES).map((c) => c[1])],
     ['diff', 'Moeilijkheid', DIFFS.map((d) => d[1])],
@@ -251,7 +259,7 @@ function settingDefs() {
     ['music', 'Muziek', MUSIC.map((m) => m[0])],
   ];
 }
-const START = 6; // index of the start button = number of setting rows
+const START = 7; // index of the start button = number of setting rows
 function renderSettings() {
   const st = S.settings;
   const rows = settingDefs().map(([key, label, opts], i) =>
@@ -583,6 +591,7 @@ async function startGame() {
     S.questions = nl ? list : list.map(normalize);
     if (fellBack) toast('Te weinig vragen voor die keuze, dus een bredere mix');
     S.limitMs = TIMES[S.settings.time] * 1000;
+    S.buzzMode = S.settings.mode === 1;
     S.players.forEach((p) => { p.score = 0; p.streak = 0; p.last = null; });
     S.qi = -1;
     nextQuestion();
@@ -620,6 +629,9 @@ function nextQuestion() {
   $('#answers').innerHTML = q.answers.map((a, i) =>
     `<div class="ans a${i}" data-i="${i}">${SHAPES[i]}<span class="txt">${esc(a)}</span><span class="count">0</span></div>`).join('');
   $('#answeredNum').textContent = '0';
+  $('#answeredLbl').textContent = S.buzzMode ? 'gebuzzd' : 'antwoorden';
+  S.buzz = { current: null, at: 0, out: new Set(), removed: new Set(), log: [] };
+  hideBuzzBanner();
   setTimer(S.limitMs);
   setupMedia(q);
   show('question');
@@ -637,9 +649,15 @@ function openAnswers() {
   const isSong = q.media && q.media.kind === 'song';
   if (!isSong) sfx.go();
   startMedia(q);
-  sendAll(questionPayload());
+  sendAll(S.buzzMode ? buzzerPayload : questionPayload());
   let lastSec = -1;
   S.tick = setInterval(() => {
+    if (S.buzzMode && S.buzz.current) { // clock is paused while someone answers
+      const left = BUZZ_ANSWER_MS - (performance.now() - S.buzz.at);
+      $('#buzzBar').style.width = Math.max(0, 100 * left / BUZZ_ANSWER_MS) + '%';
+      if (left <= 0) buzzWrong(S.buzz.current, -1);
+      return;
+    }
     const left = Math.max(0, S.limitMs - (performance.now() - S.qStart));
     setTimer(left);
     const sec = Math.ceil(left / 1000);
@@ -680,7 +698,17 @@ function reveal() {
   S.phase = 'reveal';
   const q = S.questions[S.qi];
   const counts = q.answers.map(() => 0);
-  S.players.forEach((p) => {
+  hideBuzzBanner();
+  if (S.buzzMode) S.players.forEach((p) => {
+    const before = rankOf(p);
+    const mine = S.buzz.log.filter((e) => e.p === p);
+    const right = mine.find((e) => e.correct);
+    const points = mine.reduce((t, e) => t + e.points, 0);
+    mine.forEach((e) => { if (e.choice >= 0) counts[e.choice]++; });
+    p.score += points;
+    p.last = { answered: mine.length > 0, correct: !!right, points, buzz: true, before };
+  });
+  else S.players.forEach((p) => {
     const a = S.answers.get(p.token);
     const before = rankOf(p);
     if (!a) { p.last = { answered: false, correct: false, points: 0 }; p.streak = 0; }
@@ -709,6 +737,72 @@ function reveal() {
   S.advanceTimer = setTimeout(showScores, 5000);
 }
 
+/* ---------- Buzzer mode: first to buzz may answer; wrong costs points and passes the turn ---------- */
+function buzzerPayload(p) {
+  const q = S.questions[S.qi], b = S.buzz;
+  const left = Math.max(0, S.limitMs - ((b.current ? b.at : performance.now()) - S.qStart));
+  return {
+    type: 'buzzer', idx: S.qi + 1, total: S.questions.length, question: q.question,
+    out: b.out.has(p.token), busy: b.current ? { name: b.current.name, avatar: b.current.avatar } : null,
+    leftMs: Math.round(left), limitMs: S.limitMs, paused: !!b.current,
+  };
+}
+function yourTurnPayload() {
+  const q = S.questions[S.qi];
+  const left = Math.max(0, BUZZ_ANSWER_MS - (performance.now() - S.buzz.at));
+  return { type: 'your-turn', idx: S.qi + 1, total: S.questions.length, question: q.question, answers: q.answers,
+    removed: [...S.buzz.removed], leftMs: Math.round(left), limitMs: BUZZ_ANSWER_MS };
+}
+function onBuzz(p, d) {
+  const b = S.buzz;
+  if (!S.buzzMode || S.phase !== 'question' || d.idx !== S.qi + 1 || b.current || b.out.has(p.token)) return;
+  b.current = p; b.at = performance.now();
+  sfx.buzz();
+  Music.hurry(false);
+  if (clip) clip.volume = 0.25;
+  $('#buzzWho').innerHTML = `<span class="av">${p.avatar}</span>${esc(p.name)}`;
+  $('#buzzBar').style.width = '100%';
+  $('#buzzBanner').classList.add('on');
+  $('#answeredNum').textContent = new Set(b.log.map((e) => e.p).concat(p)).size;
+  sendTo(p, yourTurnPayload());
+  S.players.forEach((o) => { if (o !== p && !b.out.has(o.token)) sendTo(o, buzzerPayload(o)); }); // players who are out keep their 'wrong' screen
+}
+function onBuzzAnswer(p, d) {
+  const b = S.buzz, q = S.questions[S.qi];
+  if (S.phase !== 'question' || b.current !== p || d.idx !== S.qi + 1) return;
+  const choice = d.choice | 0;
+  if (choice < 0 || choice >= q.answers.length || b.removed.has(choice)) return;
+  if (choice !== q.correctIdx) return buzzWrong(p, choice);
+  const elapsed = b.at - S.qStart;
+  const points = Math.round(1000 * (1 - Math.min(1, elapsed / S.limitMs) / 2));
+  b.log.push({ p, name: p.name, choice, correct: true, points });
+  b.current = null;
+  sendTo(p, { type: 'locked', buzz: 'right' });
+  reveal();
+}
+function buzzWrong(p, choice) {
+  const b = S.buzz, q = S.questions[S.qi];
+  b.log.push({ p, name: p.name, choice, correct: false, points: -BUZZ_PENALTY });
+  b.out.add(p.token);
+  b.current = null;
+  if (choice >= 0) {
+    b.removed.add(choice);
+    const el = $('#answers').children[choice];
+    el.classList.add('out');
+    el.insertAdjacentHTML('beforeend', `<span class="who">${p.avatar} −${BUZZ_PENALTY}</span>`);
+  }
+  sfx.wrong();
+  if (clip) clip.volume = 1;
+  sendTo(p, { type: 'locked', buzz: choice >= 0 ? 'wrong' : 'slow', penalty: BUZZ_PENALTY });
+  S.qStart += performance.now() - b.at; // resume the clock where it stopped
+  hideBuzzBanner();
+  const left = q.answers.length - b.removed.size;
+  const canBuzz = connectedPlayers().some((o) => !b.out.has(o.token));
+  if (left <= 1 || !canBuzz) return setTimeout(() => reveal(), 900);
+  S.players.forEach((o) => { if (!b.out.has(o.token)) sendTo(o, buzzerPayload(o)); });
+}
+function hideBuzzBanner() { $('#buzzBanner').classList.remove('on'); }
+
 function ranking() { return [...S.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
 function rankOf(p) { return ranking().indexOf(p) + 1; }
 
@@ -717,7 +811,8 @@ function resultPayload(p) {
   return {
     type: 'result', correct: !!(p.last && p.last.correct), answered: !!(p.last && p.last.answered),
     points: p.last ? p.last.points : 0, score: p.score, rank: rankOf(p), players: S.players.size,
-    streak: p.streak, correctAnswer: q.answers[q.correctIdx], correctIdx: q.correctIdx,
+    streak: p.streak, correctAnswer: q.answers[q.correctIdx], correctIdx: q.correctIdx, buzz: !!S.buzzMode,
+    winner: S.buzzMode ? (S.buzz.log.find((e) => e.correct) || {}).name || '' : '',
     last: S.qi === S.questions.length - 1,
   };
 }
@@ -733,7 +828,7 @@ function showScores() {
     `<div class="sb-row ${i === 0 ? 'first' : ''}" style="animation-delay:${i * 90}ms">
       <span class="pos">${i + 1}</span><span class="av">${p.avatar}</span>
       <span class="nm">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
-      <span class="delta">${p.last && p.last.points ? '+' + p.last.points : ''}</span>
+      <span class="delta ${p.last && p.last.points < 0 ? 'neg' : ''}">${p.last && p.last.points ? (p.last.points > 0 ? '+' : '') + p.last.points : ''}</span>
       <span class="sc">${p.score}</span></div>`).join('');
   show('scores');
   Music.play('scores');

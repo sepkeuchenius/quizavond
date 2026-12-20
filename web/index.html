@@ -81,6 +81,19 @@
   #chatInput { flex: 1; font-size: 19px; padding: 14px 16px; text-align: left; border-radius: 14px; }
   #chatForm button { border: 0; border-radius: 14px; background: var(--accent); color: #23104d; font-size: 22px; font-weight: 900; padding: 0 18px; }
   #chatNote { min-height: 20px; margin-top: 8px; font-size: 15px; color: var(--muted); text-align: center; }
+
+  /* Buzzer */
+  .bz-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .bz-btn { width: min(72vw, 46vh); aspect-ratio: 1; border-radius: 50%; border: 0; font: inherit; font-size: 44px; font-weight: 900; color: #fff;
+            background: radial-gradient(circle at 35% 30%, #ff7a7a, #e5484d 55%, #a3161b); box-shadow: 0 14px 0 #7d0f13, 0 20px 40px rgba(0,0,0,.5);
+            -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
+  .bz-btn:active:not(:disabled) { transform: translateY(10px); box-shadow: 0 4px 0 #7d0f13, 0 8px 20px rgba(0,0,0,.5); }
+  .bz-btn:disabled { filter: grayscale(1) brightness(.6); box-shadow: 0 6px 0 #333; font-size: 26px; }
+  .bz-note { text-align: center; min-height: 3em; padding: 0 10px 16px; font-size: 18px; }
+  .btn.gone { opacity: .2; text-decoration: line-through; pointer-events: none; }
+  #buzz .qhead { font-size: 18px; font-weight: 800; color: var(--muted); text-align: center; margin: 4px 0 8px; }
+  #buzz .qtext { font-size: 19px; font-weight: 800; text-align: center; line-height: 1.3; padding: 0 6px 12px; max-height: 22vh; overflow: auto; }
+  #question.myturn .qhead { color: var(--accent); font-size: 22px; }
 </style>
 </head>
 <body>
@@ -114,10 +127,19 @@
   <div class="grid" id="grid"></div>
 </section>
 
+<section id="buzz" class="screen">
+  <div class="topbar"><span class="me"><span class="av"></span><span class="nm"></span></span><span class="score"></span></div>
+  <div class="qhead" id="bzHead">Vraag 1/10</div>
+  <div class="qtext" id="bzText"></div>
+  <div class="tbar"><i id="bzBar"></i></div>
+  <div class="bz-wrap"><button class="bz-btn" id="bzBtn" type="button">DRUK!</button></div>
+  <div class="sub bz-note" id="bzNote">Weet je het? Druk als eerste!</div>
+</section>
+
 <section id="locked" class="screen center">
   <div class="spinner"></div>
-  <div class="big">Antwoord verstuurd</div>
-  <div class="sub">Even wachten op de rest…</div>
+  <div class="big" id="lockTitle">Antwoord verstuurd</div>
+  <div class="sub" id="lockSub">Even wachten op de rest…</div>
 </section>
 
 <section id="result" class="screen center">

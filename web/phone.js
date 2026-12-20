@@ -127,15 +127,18 @@ function handle(m) {
       show('wait');
       break;
     case 'question': closeChat(); return showQuestion(m);
-    case 'locked': cancelAnimationFrame(barRaf); show('locked'); break;
+    case 'buzzer': closeChat(); return showBuzzer(m);
+    case 'your-turn': closeChat(); buzz([60, 40, 60]); return showQuestion(m, true);
+    case 'locked': return showLocked(m);
     case 'result': return showResult(m);
     case 'final': return showFinal(m);
   }
 }
 
-function showQuestion(m) {
+function showQuestion(m, myTurn) {
   qIdx = m.idx;
-  $('#qHead').textContent = `Vraag ${m.idx}/${m.total}`;
+  $('#question').classList.toggle('myturn', !!myTurn);
+  $('#qHead').textContent = myTurn ? 'Jij mag! Kies snel 👇' : `Vraag ${m.idx}/${m.total}`;
   $('#qText').textContent = m.question;
   const grid = $('#grid');
   grid.className = 'grid' + (m.answers.length === 2 ? ' two' : '');
@@ -145,6 +148,7 @@ function showQuestion(m) {
     b.className = `btn b${i}`;
     b.innerHTML = SHAPES[i] + '<span></span>';
     b.querySelector('span').textContent = a;
+    if (m.removed && m.removed.includes(i)) b.classList.add('gone');
     b.addEventListener('click', () => {
       send({ type: 'answer', idx: qIdx, choice: i });
       buzz(20);
@@ -164,14 +168,55 @@ function showQuestion(m) {
   show('question');
 }
 
+function runBar(el, leftMs, limitMs, paused) {
+  cancelAnimationFrame(barRaf);
+  const end = performance.now() + leftMs;
+  const step = () => {
+    const left = paused ? leftMs : Math.max(0, end - performance.now());
+    el.style.width = (100 * left / limitMs) + '%';
+    if (!paused && left > 0) barRaf = requestAnimationFrame(step);
+  };
+  step();
+}
+function showBuzzer(m) {
+  qIdx = m.idx;
+  $('#bzHead').textContent = `Vraag ${m.idx}/${m.total}`;
+  $('#bzText').textContent = m.question;
+  const btn = $('#bzBtn');
+  btn.disabled = m.out || !!m.busy;
+  btn.textContent = m.out ? 'Je bent af' : m.busy ? `${m.busy.avatar} ${m.busy.name}` : 'DRUK!';
+  $('#bzNote').textContent = m.out ? 'Fout gegokt. Volgende vraag mag je weer.' : m.busy ? `${m.busy.name} mag antwoorden…` : 'Weet je het? Druk als eerste!';
+  runBar($('#bzBar'), m.leftMs, m.limitMs, m.paused);
+  show('buzz');
+}
+$('#bzBtn').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const btn = $('#bzBtn');
+  if (btn.disabled) return;
+  send({ type: 'buzz', idx: qIdx });
+  buzz(40);
+  btn.disabled = true; btn.textContent = '…';
+});
+
+function showLocked(m) {
+  cancelAnimationFrame(barRaf);
+  const t = { right: ['Antwoord verstuurd', 'Kijk op de tv…'], wrong: [`Fout! −${m.penalty}`, 'Je bent af voor deze vraag.'], slow: [`Te laat! −${m.penalty}`, 'Je bent af voor deze vraag.'] }[m.buzz]
+    || ['Antwoord verstuurd', 'Even wachten op de rest…'];
+  $('#lockTitle').textContent = t[0];
+  $('#lockSub').textContent = t[1];
+  if (m.buzz === 'wrong' || m.buzz === 'slow') buzz(300);
+  show('locked');
+}
+
 function showResult(m) {
   cancelAnimationFrame(barRaf);
   setScore(m.score);
   const el = $('#result');
   el.className = 'screen center ' + (m.correct ? 'good' : m.answered ? 'bad' : 'none');
   $('#resIcon').textContent = m.correct ? '✓' : m.answered ? '✗' : '⏰';
-  $('#resTitle').textContent = m.correct ? (m.streak >= 3 ? `Goed! 🔥 ${m.streak} op rij` : 'Goed!') : m.answered ? 'Helaas, fout' : 'Te laat!';
-  $('#resPoints').textContent = m.correct ? `+${m.points}` : '+0';
+  $('#resTitle').textContent = m.correct ? (m.streak >= 3 ? `Goed! 🔥 ${m.streak} op rij` : 'Goed!') : m.answered ? 'Helaas, fout'
+    : m.buzz ? (m.winner ? `${m.winner} was je voor` : 'Niet gebuzzd') : 'Te laat!';
+  $('#resPoints').textContent = m.points < 0 ? `${m.points}` : `+${m.points}`;
   $('#resAnswer').textContent = m.correct ? '' : `Het juiste antwoord was: ${m.correctAnswer}`;
   $('#resRank').textContent = `Je staat ${m.rank}e van ${m.players} · ${m.score} punten`;
   buzz(m.correct ? [40, 60, 40] : 200);
@@ -190,7 +235,7 @@ function showFinal(m) {
 /* ---------- Chat: short messages that float across the TV ---------- */
 let lastChat = 0, noteT;
 function chatAllowed() {
-  return joined && !$('#join').classList.contains('on') && !$('#question').classList.contains('on');
+  return joined && !$('#join').classList.contains('on') && !$('#question').classList.contains('on') && !$('#buzz').classList.contains('on');
 }
 function updateChat() {
   const ok = chatAllowed();
