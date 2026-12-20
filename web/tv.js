@@ -38,9 +38,16 @@ const NL_CATS = [
   ['@media', 'Beeld & geluid (mix)'], ['nummers-nl', 'Raad het nummer: NL'], ['nummers-hits', 'Raad het nummer: hits'],
   ['albums', 'Raad de albumhoes'], ['logos', 'Raad het logo'], ['vlaggen', 'Raad het land'],
   ['vogels', 'Vogels herkennen'], ['birds', 'Birds (English names)'],
+  ['schatten', 'Schatten'], ['volgorde', 'Op volgorde'], ['waarniet', 'Waar of niet waar (snel)'], ['wie', 'Wie van ons…?'],
+  ['@feest', 'Feestmix (alle soorten)'],
 ];
 const MEDIA_SLUGS = ['nummers-nl', 'nummers-hits', 'albums', 'logos', 'vlaggen', 'vogels'];
 const BANK_FILE = { birds: 'vogels' }; // same photos, English names
+const FEEST_SLUGS = ['wie', 'schatten', 'volgorde', 'waarniet', 'nummers-hits', 'logos', 'vlaggen', 'nederland', 'filmtv', 'eten'];
+const TEAMS = [['Rood', '#e5484d', '🔴'], ['Blauw', '#2f7cf6', '🔵'], ['Geel', '#e8a400', '🟡']];
+const TEAM_OPTS = ['Uit', '2 teams', '3 teams'];
+const WAGER_MS = 15000;
+const WAGER_PCTS = [0, 25, 50, 100];
 const TIMES = [10, 15, 20, 30];
 const INTRO_MS = 3500;
 
@@ -48,8 +55,8 @@ const S = {
   phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
   players: new Map(), // token -> player
   conns: new Map(), // connId -> token
-  settings: load('qa_settings', { mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, music: 0 }),
-  focus: 7,
+  settings: load('qa_settings', { mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, teams: 0, final: 0, music: 0 }),
+  focus: 9,
   questions: [],
   qi: -1,
   qStart: 0,
@@ -154,7 +161,8 @@ function onPlayerMsg(conn, d) {
   if (d.type === 'join') return onJoin(conn, d);
   const p = S.players.get(S.conns.get(conn));
   if (!p) return;
-  if (d.type === 'answer') { if (S.buzzMode) onBuzzAnswer(p, d); else onAnswer(p, d); }
+  if (d.type === 'answer') { if (S.buzzQ) onBuzzAnswer(p, d); else onAnswer(p, d); }
+  else if (d.type === 'wager') onWager(p, d);
   else if (d.type === 'buzz') onBuzz(p, d);
   else if (d.type === 'chat') onChat(p, d);
 }
@@ -212,6 +220,7 @@ function onJoin(conn, d) {
   }
   p.conn = conn;
   S.conns.set(conn, token);
+  if (S.phase !== 'lobby') joinSmallestTeam(p);
   sendTo(p, { type: 'joined', name: p.name, avatar: p.avatar });
   syncPlayer(p);
   if (S.phase === 'lobby') renderPlayers();
@@ -233,13 +242,17 @@ function onPlayerClose(conn) {
 
 /* What a (re)connecting phone should see right now. */
 function syncPlayer(p) {
+  if (teamOf(p)) sendTo(p, { type: 'team', team: teamOf(p) });
   switch (S.phase) {
     case 'lobby': case 'loading': case 'error': return sendTo(p, { type: 'lobby' });
     case 'intro': return sendTo(p, { type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
     case 'question':
-      if (S.buzzMode) return sendTo(p, S.buzz.current === p ? yourTurnPayload() : buzzerPayload(p));
+      if (S.buzzQ) return sendTo(p, S.buzz.current === p ? yourTurnPayload() : buzzerPayload(p));
       if (S.answers.has(p.token)) return sendTo(p, { type: 'locked' });
-      return sendTo(p, questionPayload());
+      return sendTo(p, questionPayload(p));
+    case 'wager':
+      if (S.wagers.has(p.token)) return sendTo(p, { type: 'locked', wager: S.wagers.get(p.token) });
+      return sendTo(p, wagerPayload(p));
     case 'reveal': case 'scores': return sendTo(p, resultPayload(p));
     case 'final': return sendTo(p, finalPayload(p));
   }
@@ -256,10 +269,12 @@ function settingDefs() {
     ['diff', 'Moeilijkheid', DIFFS.map((d) => d[1])],
     ['count', 'Aantal vragen', COUNTS.map(String)],
     ['time', 'Tijd per vraag', TIMES.map((t) => t + ' sec')],
+    ['teams', 'Teams', TEAM_OPTS],
+    ['final', 'Slotvraag alles of niets', ['Uit', 'Aan']],
     ['music', 'Muziek', MUSIC.map((m) => m[0])],
   ];
 }
-const START = 7; // index of the start button = number of setting rows
+const START = 9; // index of the start button = number of setting rows
 function renderSettings() {
   const st = S.settings;
   const rows = settingDefs().map(([key, label, opts], i) =>
@@ -298,8 +313,10 @@ function toLobby() {
   S.questions = []; S.qi = -1;
   for (const [token, p] of S.players) {
     if (p.conn == null) S.players.delete(token);
-    else { p.score = 0; p.streak = 0; p.last = null; }
+    else { p.score = 0; p.streak = 0; p.last = null; p.team = null; }
   }
+  S.teamCount = 0;
+  sendAll({ type: 'team', team: null });
   show('lobby');
   Music.play('lobby');
   renderPlayers();
@@ -332,12 +349,17 @@ function qid(slug, text) {
 async function nlQuestions() {
   const st = S.settings, amount = COUNTS[st.count];
   const chosen = NL_CATS[st.ncat] || NL_CATS[0];
-  const slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] ? [chosen[0]] : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@' && !BANK_FILE[x]);
+  let slugs = chosen[0] === '@media' ? MEDIA_SLUGS : chosen[0] === '@feest' ? FEEST_SLUGS : chosen[0] ? [chosen[0]]
+    : NL_CATS.slice(1).map((c) => c[0]).filter((x) => x[0] !== '@' && !BANK_FILE[x] && x !== 'wie');
+  if (connectedPlayers().length < 3 && slugs.includes('wie')) { // voting on each other needs a few people
+    if (slugs.length === 1) throw new Error('Voor "Wie van ons…?" zijn minstens 3 spelers nodig.');
+    slugs = slugs.filter((x) => x !== 'wie');
+  }
   const files = await Promise.all(slugs.map((slug) => bankFile(slug)));
   const all = [];
   files.forEach((f, i) => f.items.forEach((r) => all.push({ slug: slugs[i], file: f, r, id: qid(slugs[i], String(r[1]) + r[2]) })));
   const level = { easy: 1, medium: 2, hard: 3 }[DIFFS[st.diff][0]];
-  let pool = level ? all.filter((x) => x.r[0] === level) : all;
+  let pool = level ? all.filter((x) => x.r[0] === level || x.r[0] === 0) : all; // level 0 = fits any difficulty
   let fellBack = false;
   if (pool.length < amount) { pool = all; fellBack = !!level; }
   let seen;
@@ -376,7 +398,7 @@ async function nlQuestions() {
   }));
   pick = pick.filter(Boolean);
   if (!pick.length) throw new Error('Geen vragen kunnen laden. Controleer de internetverbinding.');
-  pick.sort((a, b) => a.r[0] - b.r[0]);
+  pick.sort((a, b) => (a.r[0] || 2) - (b.r[0] || 2)); // easy first; level-less (vote) rounds count as medium
   pick.forEach((x) => seen.add(x.id));
   try { localStorage.setItem('qa_seen', JSON.stringify([...seen].slice(-3000))); } catch {}
   return { fellBack, list: pick.map(makeQuestion) };
@@ -415,6 +437,18 @@ function makeQuestion(x) {
       return build(en ? 'Which bird is this?' : 'Welke vogel is dit?', label(r), distractors(x, label),
         { cat: en ? 'Birds' : file.name, media: { kind: 'bird', src: r[1] }, after: en ? `${r[3]} (${r[2]})` : `${r[2]} (${r[3]})` });
     }
+    case 'estimate':
+      return Object.assign(base, { kind: 'estimate', question: r[1], answer: r[2], unit: r[3] || '', timeMs: Math.max(S.baseLimit, 20000) });
+    case 'order': {
+      const items = r[2].map(([label, , shown], i) => ({ label, shown, pos: i })); // listed in the right order
+      return Object.assign(base, { kind: 'order', question: r[1], items: shuffle(items.slice()), correct: items, timeMs: Math.max(S.baseLimit, 25000) });
+    }
+    case 'tf': {
+      const answers = ['Waar', 'Niet waar'];
+      return Object.assign(base, { question: r[1], answers, correctIdx: r[2] ? 0 : 1, timeMs: 6000, introMs: 2500 });
+    }
+    case 'vote':
+      return Object.assign(base, { kind: 'vote', question: r[1], diff: '', timeMs: 20000 });
     case 'song': {
       const label = (q) => `${q[2]} – ${q[3]}`;
       return build('Welk nummer hoor je?', label(r), distractors(x, label),
@@ -586,12 +620,19 @@ async function startGame() {
   sendAll({ type: 'lobby' });
   try {
     const nl = S.settings.src === 0;
+    S.baseLimit = TIMES[S.settings.time] * 1000;
     const { list, fellBack } = nl ? await nlQuestions() : await fetchQuestions();
     if (S.phase !== 'loading') return; // cancelled
     S.questions = nl ? list : list.map(normalize);
     if (fellBack) toast('Te weinig vragen voor die keuze, dus een bredere mix');
-    S.limitMs = TIMES[S.settings.time] * 1000;
     S.buzzMode = S.settings.mode === 1;
+    setupTeams();
+    S.wagerDone = false;
+    if (S.settings.final && S.questions.length > 1) { // last question becomes the all-or-nothing one; it must be multiple choice
+      const i = S.questions.map((q) => q.kind === 'multiple' && !q.media).lastIndexOf(true);
+      const j = i >= 0 ? i : S.questions.map((q) => q.kind === 'multiple').lastIndexOf(true);
+      if (j >= 0) { const [q] = S.questions.splice(j, 1); q.wager = true; S.questions.push(q); }
+    }
     S.players.forEach((p) => { p.score = 0; p.streak = 0; p.last = null; });
     S.qi = -1;
     nextQuestion();
@@ -611,25 +652,33 @@ function clearTimers() { clearInterval(S.tick); clearTimeout(S.advanceTimer); S.
 
 function nextQuestion() {
   clearTimers();
+  const last = S.questions.length - 1;
+  if (S.qi + 1 === last && S.questions[last].wager && !S.wagerDone) return showWager();
   S.qi++;
   if (S.qi >= S.questions.length) return showFinal();
   const q = S.questions[S.qi];
+  S.limitMs = q.timeMs || S.baseLimit;
+  S.buzzQ = S.buzzMode && q.kind === 'multiple' && !q.wager;
+  const intro = q.introMs || INTRO_MS;
   S.answers = new Map();
   S.phase = 'intro';
   const el = $('#question');
   el.classList.remove('reveal');
   el.classList.add('intro');
-  el.style.setProperty('--intro', INTRO_MS + 'ms');
+  el.style.setProperty('--intro', intro + 'ms');
   // restart intro bar animation
   const bar = el.querySelector('.introbar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
   $('#qNum').textContent = `Vraag ${S.qi + 1} van ${S.questions.length}`;
-  $('#qCat').textContent = [q.cat, q.diff].filter(Boolean).join(' · ');
+  $('#qCat').textContent = q.wager ? '💰 Alles of niets!' : [q.cat, q.diff].filter(Boolean).join(' · ');
   $('#qText').textContent = q.question;
-  $('#answers').className = 'answers' + (q.answers.length === 2 ? ' two' : '');
-  $('#answers').innerHTML = q.answers.map((a, i) =>
-    `<div class="ans a${i}" data-i="${i}">${SHAPES[i]}<span class="txt">${esc(a)}</span><span class="count">0</span></div>`).join('');
+  el.classList.toggle('special', q.kind !== 'multiple');
+  if (q.kind === 'multiple') {
+    $('#answers').className = 'answers' + (q.answers.length === 2 ? ' two' : '');
+    $('#answers').innerHTML = q.answers.map((a, i) =>
+      `<div class="ans a${i}" data-i="${i}">${SHAPES[i]}<span class="txt">${esc(a)}</span><span class="count">0</span></div>`).join('');
+  } else renderPanel(q);
   $('#answeredNum').textContent = '0';
-  $('#answeredLbl').textContent = S.buzzMode ? 'gebuzzd' : 'antwoorden';
+  $('#answeredLbl').textContent = S.buzzQ ? 'gebuzzd' : q.kind === 'vote' ? 'stemmen' : 'antwoorden';
   S.buzz = { current: null, at: 0, out: new Set(), removed: new Set(), log: [] };
   hideBuzzBanner();
   setTimer(S.limitMs);
@@ -637,7 +686,7 @@ function nextQuestion() {
   show('question');
   if (q.media && q.media.kind === 'song') Music.stop(); else { Music.play('question'); Music.hurry(false); }
   sendAll({ type: 'get-ready', idx: S.qi + 1, total: S.questions.length });
-  S.advanceTimer = setTimeout(openAnswers, INTRO_MS);
+  S.advanceTimer = setTimeout(openAnswers, intro);
 }
 
 function openAnswers() {
@@ -649,10 +698,11 @@ function openAnswers() {
   const isSong = q.media && q.media.kind === 'song';
   if (!isSong) sfx.go();
   startMedia(q);
-  sendAll(S.buzzMode ? buzzerPayload : questionPayload());
+  if (q.kind === 'vote') S.voteList = connectedPlayers().map((p) => p.token);
+  sendAll(S.buzzQ ? buzzerPayload : questionPayload);
   let lastSec = -1;
   S.tick = setInterval(() => {
-    if (S.buzzMode && S.buzz.current) { // clock is paused while someone answers
+    if (S.buzzQ && S.buzz.current) { // clock is paused while someone answers
       const left = BUZZ_ANSWER_MS - (performance.now() - S.buzz.at);
       $('#buzzBar').style.width = Math.max(0, 100 * left / BUZZ_ANSWER_MS) + '%';
       if (left <= 0) buzzWrong(S.buzz.current, -1);
@@ -672,17 +722,36 @@ function setTimer(leftMs) {
   $('#timer').style.setProperty('--p', (100 * leftMs / S.limitMs).toFixed(1) + '%');
 }
 
-function questionPayload() {
+function questionPayload(p) {
   const q = S.questions[S.qi];
   const left = Math.max(0, S.limitMs - (performance.now() - S.qStart));
-  return { type: 'question', idx: S.qi + 1, total: S.questions.length, question: q.question, answers: q.answers, leftMs: Math.round(left), limitMs: S.limitMs };
+  const m = { type: 'question', kind: q.kind, idx: S.qi + 1, total: S.questions.length, question: q.question, leftMs: Math.round(left), limitMs: S.limitMs };
+  if (q.kind === 'multiple') m.answers = q.answers;
+  if (q.kind === 'estimate') m.unit = q.unit;
+  if (q.kind === 'order') m.items = q.items.map((it) => it.label);
+  if (q.kind === 'vote') m.players = S.voteList.map((t, i) => { const o = S.players.get(t); return { i, name: o.name, avatar: o.avatar, me: !!p && o === p }; });
+  if (q.wager && p) m.bet = S.wagers.get(p.token) || 0;
+  return m;
 }
 
 function onAnswer(p, d) {
   if (S.phase !== 'question' || d.idx !== S.qi + 1 || S.answers.has(p.token)) return;
-  const choice = d.choice | 0;
-  if (choice < 0 || choice >= S.questions[S.qi].answers.length) return;
-  S.answers.set(p.token, { choice, ms: performance.now() - S.qStart });
+  const q = S.questions[S.qi], a = { ms: performance.now() - S.qStart };
+  if (q.kind === 'multiple') {
+    a.choice = d.choice | 0;
+    if (a.choice < 0 || a.choice >= q.answers.length) return;
+  } else if (q.kind === 'estimate') {
+    a.value = Number(d.value);
+    if (!Number.isFinite(a.value) || a.value < 0 || a.value > 1e12) return;
+  } else if (q.kind === 'order') {
+    const o = Array.isArray(d.order) ? d.order.map((x) => x | 0) : [];
+    if (o.length !== q.items.length || new Set(o).size !== o.length || o.some((x) => x < 0 || x >= q.items.length)) return;
+    a.order = o; // indices into q.items, in the order the player put them
+  } else if (q.kind === 'vote') {
+    a.vote = d.vote | 0;
+    if (a.vote < 0 || a.vote >= S.voteList.length || S.voteList[a.vote] === p.token) return;
+  }
+  S.answers.set(p.token, a);
   sendTo(p, { type: 'locked' });
   $('#answeredNum').textContent = S.answers.size;
   maybeAllAnswered();
@@ -697,9 +766,9 @@ function reveal() {
   clearTimers();
   S.phase = 'reveal';
   const q = S.questions[S.qi];
-  const counts = q.answers.map(() => 0);
+  const counts = (q.answers || []).map(() => 0);
   hideBuzzBanner();
-  if (S.buzzMode) S.players.forEach((p) => {
+  if (S.buzzQ) S.players.forEach((p) => {
     const before = rankOf(p);
     const mine = S.buzz.log.filter((e) => e.p === p);
     const right = mine.find((e) => e.correct);
@@ -708,9 +777,18 @@ function reveal() {
     p.score += points;
     p.last = { answered: mine.length > 0, correct: !!right, points, buzz: true, before };
   });
+  else if (q.kind !== 'multiple') scoreSpecial(q);
   else S.players.forEach((p) => {
     const a = S.answers.get(p.token);
     const before = rankOf(p);
+    if (q.wager) { // all or nothing: win or lose the stake, no time bonus
+      const bet = S.wagers.get(p.token) || 0, correct = !!a && a.choice === q.correctIdx;
+      if (a) counts[a.choice]++;
+      p.score += correct ? bet : -bet;
+      p.last = { answered: !!a, correct, points: correct ? bet : -bet, choice: a && a.choice, before,
+        title: correct ? (bet ? `Gewonnen! +${bet}` : 'Goed! Maar je zette niets in') : bet ? `Verloren: −${bet}` : (a ? 'Fout, maar je zette niets in' : 'Te laat') };
+      return;
+    }
     if (!a) { p.last = { answered: false, correct: false, points: 0 }; p.streak = 0; }
     else {
       counts[a.choice]++;
@@ -725,10 +803,11 @@ function reveal() {
   });
   const el = $('#question');
   el.classList.add('reveal');
-  el.querySelectorAll('.ans').forEach((a, i) => {
+  if (q.kind === 'multiple') el.querySelectorAll('.ans').forEach((a, i) => {
     a.classList.add(i === q.correctIdx ? 'right' : 'wrong');
     a.querySelector('.count').textContent = counts[i];
   });
+  else revealPanel(q);
   setTimer(0);
   Music.stop(0.25);
   revealMedia(q);
@@ -755,7 +834,7 @@ function yourTurnPayload() {
 }
 function onBuzz(p, d) {
   const b = S.buzz;
-  if (!S.buzzMode || S.phase !== 'question' || d.idx !== S.qi + 1 || b.current || b.out.has(p.token)) return;
+  if (!S.buzzQ || S.phase !== 'question' || d.idx !== S.qi + 1 || b.current || b.out.has(p.token)) return;
   b.current = p; b.at = performance.now();
   sfx.buzz();
   Music.hurry(false);
@@ -803,6 +882,150 @@ function buzzWrong(p, choice) {
 }
 function hideBuzzBanner() { $('#buzzBanner').classList.remove('on'); }
 
+/* ---------- Special rounds: estimate, order, vote ---------- */
+const fmt = (n, q) => (q && !q.unit ? String(n) : Number(n).toLocaleString('nl-NL')); // no unit = a year: no thousands dot
+const LETTERS = 'ABCD';
+function answerText(q) {
+  if (q.kind === 'estimate') return `${fmt(q.answer, q)} ${q.unit}`.trim();
+  if (q.kind === 'order') return q.correct.map((it) => it.label).join(' → ');
+  if (q.kind === 'vote') return (S.voteTop || []).map((t) => S.players.get(t)?.name).filter(Boolean).join(' & ') || 'niemand';
+  return q.answers[q.correctIdx];
+}
+function renderPanel(q) {
+  const el = $('#panel');
+  if (q.kind === 'estimate') el.innerHTML = `<div class="pn-hint">✍️ Typ je schatting op je telefoon</div>${q.unit ? `<div class="pn-unit">in ${esc(q.unit)}</div>` : ''}`;
+  else if (q.kind === 'order') el.innerHTML = `<div class="oc-row">${q.items.map((it, i) => `<div class="oc a${i}"><b>${LETTERS[i]}</b>${esc(it.label)}</div>`).join('')}</div>
+    <div class="pn-sub">Zet ze op je telefoon op volgorde</div>`;
+  else if (q.kind === 'vote') el.innerHTML = `<div class="pn-hint">🗳️ Stem op je telefoon</div><div class="pn-sub">Je kunt niet op jezelf stemmen</div>`;
+}
+function revealPanel(q) {
+  const el = $('#panel');
+  if (q.kind === 'estimate') {
+    const g = [...S.answers.entries()].map(([t, a]) => ({ p: S.players.get(t), v: a.value, d: Math.abs(a.value - q.answer) }))
+      .filter((x) => x.p).sort((a, b) => a.d - b.d).slice(0, 6);
+    el.innerHTML = `<div class="pn-answer">${fmt(q.answer, q)} <small>${esc(q.unit)}</small></div>
+      <div class="guesses">${g.map((x, i) => `<div class="gs ${i === 0 ? 'best' : ''}"><span class="av">${x.p.avatar}</span>${esc(x.p.name)}<b>${fmt(x.v, q)}</b></div>`).join('') || '<div class="pn-sub">Niemand heeft geschat</div>'}</div>`;
+  } else if (q.kind === 'order') {
+    el.innerHTML = `<div class="oc-row">${q.correct.map((it, i) => `<div class="oc right" style="animation-delay:${i * 150}ms"><b>${i + 1}</b>${esc(it.label)}${it.shown ? `<small>${esc(it.shown)}</small>` : ''}</div>`).join('')}</div>`;
+  } else if (q.kind === 'vote') {
+    const tally = S.voteTally || [];
+    const top = tally.map((n, i) => ({ n, p: S.players.get(S.voteList[i]) })).filter((x) => x.n && x.p).sort((a, b) => b.n - a.n).slice(0, 3);
+    const max = top.length ? top[0].n : 1;
+    el.innerHTML = top.length ? `<div class="votes">${top.map((x, i) => `<div class="vt ${i === 0 ? 'best' : ''}"><span class="av">${x.p.avatar}</span><span class="nm">${esc(x.p.name)}</span>
+      <span class="bar"><i style="width:${(100 * x.n / max).toFixed(0)}%"></i></span><b>${x.n}</b></div>`).join('')}</div>` : '<div class="pn-hint">Niemand heeft gestemd</div>';
+  }
+}
+function scoreSpecial(q) {
+  const list = [...S.players.values()];
+  const befores = new Map(list.map((p) => [p, rankOf(p)]));
+  const set = (p, points, correct, answered, title, sub) => {
+    p.score += points;
+    if (correct) p.streak++; else p.streak = 0;
+    p.last = { answered, correct, points, title, sub, before: befores.get(p) };
+  };
+  if (q.kind === 'estimate') {
+    const diffs = list.filter((p) => S.answers.has(p.token)).map((p) => Math.abs(S.answers.get(p.token).value - q.answer));
+    list.forEach((p) => {
+      const a = S.answers.get(p.token);
+      if (!a) return set(p, 0, false, false, 'Geen schatting', `Het antwoord was ${answerText(q)}`);
+      const d = Math.abs(a.value - q.answer), rank = diffs.filter((x) => x < d).length;
+      const points = ([1000, 700, 500][rank] || 250) + (d === 0 ? 250 : 0);
+      set(p, points, rank === 0, true, d === 0 ? 'Precies goed! 🎯' : rank === 0 ? 'Het dichtst bij!' : `${rank + 1}e beste schatting`,
+        `Jij: ${fmt(a.value, q)} · antwoord: ${answerText(q)}`);
+    });
+  } else if (q.kind === 'order') {
+    list.forEach((p) => {
+      const a = S.answers.get(p.token);
+      if (!a) return set(p, 0, false, false, 'Te laat!', answerText(q));
+      const good = a.order.filter((idx, pos) => q.items[idx].pos === pos).length;
+      set(p, good * 250, good === q.items.length, true, good === q.items.length ? 'Alles goed!' : `${good} van ${q.items.length} goed`, answerText(q));
+    });
+  } else if (q.kind === 'vote') {
+    const tally = S.voteList.map(() => 0);
+    S.answers.forEach((a) => tally[a.vote]++);
+    const max = Math.max(0, ...tally);
+    S.voteTally = tally;
+    S.voteTop = max ? S.voteList.filter((t, i) => tally[i] === max) : [];
+    const topNames = answerText(q);
+    list.forEach((p) => {
+      const a = S.answers.get(p.token);
+      if (!a) return set(p, 0, false, false, 'Niet gestemd', `Meeste stemmen: ${topNames}`);
+      const withCrowd = S.voteTop.includes(S.voteList[a.vote]);
+      set(p, withCrowd ? 250 : 0, withCrowd, true, withCrowd ? 'Je stemde met de meesten mee!' : 'De groep dacht er anders over',
+        `Meeste stemmen: ${topNames}`);
+    });
+  }
+}
+
+/* ---------- Teams ---------- */
+function teamOf(p) { return S.teamCount && p.team != null ? { name: TEAMS[p.team][0], color: TEAMS[p.team][1], icon: TEAMS[p.team][2] } : null; }
+function setupTeams() {
+  S.teamCount = [0, 2, 3][S.settings.teams] || 0;
+  S.players.forEach((p) => (p.team = null));
+  if (!S.teamCount) return sendAll({ type: 'team', team: null });
+  shuffle(connectedPlayers()).forEach((p, i) => (p.team = i % S.teamCount));
+  sendAll((p) => ({ type: 'team', team: teamOf(p) }));
+}
+function joinSmallestTeam(p) {
+  if (!S.teamCount || p.team != null) return;
+  const sizes = TEAMS.slice(0, S.teamCount).map((_, t) => [...S.players.values()].filter((o) => o.team === t).length);
+  p.team = sizes.indexOf(Math.min(...sizes));
+}
+function teamScores() {
+  return TEAMS.slice(0, S.teamCount).map(([name, color, icon], t) => {
+    const m = [...S.players.values()].filter((p) => p.team === t);
+    return { name, color, icon, n: m.length, score: m.length ? Math.round(m.reduce((s, p) => s + p.score, 0) / m.length) : 0 };
+  }).sort((a, b) => b.score - a.score);
+}
+function teamsHtml() {
+  if (!S.teamCount) return '';
+  return `<div class="teams-row">${teamScores().map((t, i) => `<div class="tm ${i === 0 ? 'lead' : ''}" style="--tc:${t.color}">
+    <span>${t.icon} Team ${t.name}</span><b>${fmt(t.score)}</b><small>gem. per speler · ${t.n} spelers</small></div>`).join('')}</div>`;
+}
+
+/* ---------- All-or-nothing final question ---------- */
+function wagerPayload(p) {
+  const base = Math.max(p.score, 500);
+  const left = Math.max(0, WAGER_MS - (performance.now() - S.wagerStart));
+  return { type: 'wager', score: p.score, options: WAGER_PCTS.map((pct) => ({ pct, amount: Math.round(base * pct / 100) })), leftMs: Math.round(left), limitMs: WAGER_MS };
+}
+function showWager() {
+  clearTimers();
+  S.phase = 'wager';
+  S.wagers = new Map();
+  S.wagerStart = performance.now();
+  renderWager();
+  show('wager');
+  Music.play('scores');
+  sendAll(wagerPayload);
+  S.tick = setInterval(() => {
+    const left = Math.max(0, WAGER_MS - (performance.now() - S.wagerStart));
+    $('#wTimer').textContent = Math.ceil(left / 1000);
+    if (left <= 0) finishWager();
+  }, 200);
+}
+function renderWager() {
+  $('#wPlayers').innerHTML = connectedPlayers().map((p) =>
+    `<div class="chip ${S.wagers.has(p.token) ? 'done' : 'off'}"><span class="av">${p.avatar}</span>${esc(p.name)}${S.wagers.has(p.token) ? ' ✓' : ''}</div>`).join('');
+}
+function onWager(p, d) {
+  if (S.phase !== 'wager' || S.wagers.has(p.token)) return;
+  const pct = d.pct | 0;
+  if (!WAGER_PCTS.includes(pct)) return;
+  const amount = Math.round(Math.max(p.score, 500) * pct / 100);
+  S.wagers.set(p.token, amount);
+  sendTo(p, { type: 'locked', wager: amount });
+  sfx.join();
+  renderWager();
+  if (connectedPlayers().every((o) => S.wagers.has(o.token))) setTimeout(() => { if (S.phase === 'wager') finishWager(); }, 700);
+}
+function finishWager() {
+  if (S.phase !== 'wager') return;
+  clearTimers();
+  S.wagerDone = true;
+  nextQuestion();
+}
+
 function ranking() { return [...S.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)); }
 function rankOf(p) { return ranking().indexOf(p) + 1; }
 
@@ -811,8 +1034,9 @@ function resultPayload(p) {
   return {
     type: 'result', correct: !!(p.last && p.last.correct), answered: !!(p.last && p.last.answered),
     points: p.last ? p.last.points : 0, score: p.score, rank: rankOf(p), players: S.players.size,
-    streak: p.streak, correctAnswer: q.answers[q.correctIdx], correctIdx: q.correctIdx, buzz: !!S.buzzMode,
-    winner: S.buzzMode ? (S.buzz.log.find((e) => e.correct) || {}).name || '' : '',
+    streak: p.streak, correctAnswer: answerText(q), correctIdx: q.correctIdx, buzz: !!S.buzzQ,
+    winner: S.buzzQ ? (S.buzz.log.find((e) => e.correct) || {}).name || '' : '',
+    title: p.last && p.last.title, sub: p.last && p.last.sub, team: teamOf(p),
     last: S.qi === S.questions.length - 1,
   };
 }
@@ -822,9 +1046,9 @@ function showScores() {
   stopClip(400);
   if (S.qi >= S.questions.length - 1) return showFinal();
   S.phase = 'scores';
-  const top = ranking().slice(0, 5);
+  const top = ranking().slice(0, S.teamCount ? 4 : 5);
   $('#sbTitle').textContent = `Tussenstand na vraag ${S.qi + 1}`;
-  $('#sb').innerHTML = top.map((p, i) =>
+  $('#sb').innerHTML = teamsHtml() + top.map((p, i) =>
     `<div class="sb-row ${i === 0 ? 'first' : ''}" style="animation-delay:${i * 90}ms">
       <span class="pos">${i + 1}</span><span class="av">${p.avatar}</span>
       <span class="nm">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
@@ -835,7 +1059,11 @@ function showScores() {
   S.advanceTimer = setTimeout(nextQuestion, 6000);
 }
 
-function finalPayload(p) { return { type: 'final', rank: rankOf(p), score: p.score, players: S.players.size }; }
+function finalPayload(p) {
+  const ts = S.teamCount ? teamScores() : null, mine = teamOf(p);
+  return { type: 'final', rank: rankOf(p), score: p.score, players: S.players.size, team: mine,
+    teamWon: !!(ts && mine && ts[0].name === mine.name && ts[0].score !== ts[1].score) };
+}
 
 function showFinal() {
   clearTimers();
@@ -849,6 +1077,9 @@ function showFinal() {
       <div class="block">${i + 1}</div></div>`).join('');
   const rest = r.slice(3);
   $('#rest').textContent = rest.map((p, i) => `${i + 4}. ${p.name} (${p.score})`).join('   ·   ');
+  const ts = S.teamCount ? teamScores() : null;
+  $('#finalTitle').textContent = ts ? (ts[0].score === ts[1].score ? 'Gelijkspel tussen de teams!' : `${ts[0].icon} Team ${ts[0].name} wint!`) : 'En de winnaar is…';
+  $('#finalTeams').innerHTML = ts ? teamsHtml() : '';
   show('final');
   sfx.win();
   setTimeout(() => { if (S.phase === 'final') Music.play('final'); }, 1100);
@@ -878,6 +1109,7 @@ function onOk() {
       break;
     case 'error': startGame(); break;
     case 'question': reveal(); break; // host can close the round early
+    case 'wager': finishWager(); break;
     case 'reveal': showScores(); break;
     case 'scores': nextQuestion(); break;
     case 'final': toLobby(); break;

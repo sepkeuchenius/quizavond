@@ -1,0 +1,331 @@
+{
+"name": "Waar of niet waar",
+"type": "tf",
+"items": [
+[
+1,
+"De Mona Lisa hangt in het Louvre.",
+true
+],
+[
+1,
+"Nederland heeft 12 provincies.",
+true
+],
+[
+1,
+"Amsterdam is de regeringszetel van Nederland.",
+false
+],
+[
+1,
+"Een tomaat is botanisch gezien een vrucht.",
+true
+],
+[
+1,
+"Bliksem slaat nooit twee keer op dezelfde plek in.",
+false
+],
+[
+1,
+"De zon is een ster.",
+true
+],
+[
+1,
+"Pinguïns leven op de Noordpool.",
+false
+],
+[
+1,
+"Een spin is een insect.",
+false
+],
+[
+1,
+"Walvissen zijn zoogdieren.",
+true
+],
+[
+1,
+"Australië is zowel een land als een continent.",
+true
+],
+[
+1,
+"Haaien zijn zoogdieren.",
+false
+],
+[
+1,
+"Mensen en dinosauriërs leefden tegelijk op aarde.",
+false
+],
+[
+1,
+"Licht reist sneller dan geluid.",
+true
+],
+[
+1,
+"Lego komt uit Denemarken.",
+true
+],
+[
+1,
+"IKEA komt uit Noorwegen.",
+false
+],
+[
+1,
+"De hoofdstad van Australië is Sydney.",
+false
+],
+[
+1,
+"Er zijn in Nederland meer fietsen dan inwoners.",
+true
+],
+[
+1,
+"Holland en Nederland betekenen officieel hetzelfde.",
+false
+],
+[
+1,
+"Een kilo veren is lichter dan een kilo lood.",
+false
+],
+[
+1,
+"De Mount Everest is de hoogste berg ter wereld boven zeeniveau.",
+true
+],
+[
+2,
+"Een octopus heeft drie harten.",
+true
+],
+[
+2,
+"Bananen groeien aan bomen.",
+false
+],
+[
+2,
+"De Chinese Muur is met het blote oog vanuit de ruimte te zien.",
+false
+],
+[
+2,
+"Goudvissen hebben een geheugen van maar drie seconden.",
+false
+],
+[
+2,
+"Honing kan duizenden jaren goed blijven.",
+true
+],
+[
+2,
+"Vleermuizen zijn blind.",
+false
+],
+[
+2,
+"Struisvogels steken hun kop in het zand als ze bang zijn.",
+false
+],
+[
+2,
+"Mensen gebruiken maar 10% van hun hersenen.",
+false
+],
+[
+2,
+"Een kameel slaat water op in zijn bulten.",
+false
+],
+[
+2,
+"Venus is de heetste planeet van ons zonnestelsel.",
+true
+],
+[
+2,
+"Een ananas groeit aan een boom.",
+false
+],
+[
+2,
+"Het Wilhelmus geldt als het oudste volkslied ter wereld.",
+true
+],
+[
+2,
+"Een jaar op Mars duurt langer dan een jaar op aarde.",
+true
+],
+[
+2,
+"De Dode Zee ligt onder zeeniveau.",
+true
+],
+[
+2,
+"Wortels eten laat je beter zien in het donker.",
+false
+],
+[
+2,
+"De Olympische Spelen van 1928 werden in Amsterdam gehouden.",
+true
+],
+[
+2,
+"New York heette vroeger Nieuw-Amsterdam.",
+true
+],
+[
+2,
+"De Noordzee is dieper dan de Middellandse Zee.",
+false
+],
+[
+2,
+"Bamboe is een soort gras.",
+true
+],
+[
+2,
+"Mozart kwam uit Duitsland.",
+false
+],
+[
+2,
+"Ajax heeft vier keer de Europa Cup I of Champions League gewonnen.",
+true
+],
+[
+2,
+"Pinda's zijn noten.",
+false
+],
+[
+2,
+"De Domtoren is de hoogste kerktoren van Nederland.",
+true
+],
+[
+2,
+"Geluid gaat sneller door water dan door lucht.",
+true
+],
+[
+2,
+"Kolibries kunnen achteruit vliegen.",
+true
+],
+[
+2,
+"De hoofdstad van Canada is Ottawa.",
+true
+],
+[
+2,
+"Rotterdam heeft de grootste haven van Europa.",
+true
+],
+[
+3,
+"Napoleon was opvallend klein voor zijn tijd.",
+false
+],
+[
+3,
+"Glas is eigenlijk een heel langzaam stromende vloeistof.",
+false
+],
+[
+3,
+"Het Rode Kruis is opgericht door een Zwitser.",
+true
+],
+[
+3,
+"De Nijl stroomt naar het noorden.",
+true
+],
+[
+3,
+"Er staan meer bomen op aarde dan er sterren in de Melkweg zijn.",
+true
+],
+[
+3,
+"De eenhoorn is het nationale dier van Schotland.",
+true
+],
+[
+3,
+"Kikkers kunnen water opnemen via hun huid.",
+true
+],
+[
+3,
+"Een volwassen mens heeft meer botten dan een baby.",
+false
+],
+[
+3,
+"IJsberen hebben een zwarte huid.",
+true
+],
+[
+3,
+"Het Engelse woord 'cookie' komt uit het Nederlands.",
+true
+],
+[
+3,
+"Vlinders proeven met hun voeten.",
+true
+],
+[
+3,
+"Een tijger heeft ook strepen op zijn huid.",
+true
+],
+[
+3,
+"Max Verstappen is geboren in België.",
+true
+],
+[
+3,
+"Aardbeien zijn botanisch gezien bessen.",
+false
+],
+[
+3,
+"Bananen zijn botanisch gezien bessen.",
+true
+],
+[
+3,
+"Een dag op Venus duurt langer dan een jaar op Venus.",
+true
+],
+[
+3,
+"Het rode pak van de kerstman is bedacht door Coca-Cola.",
+false
+],
+[
+3,
+"Spinazie zit bijzonder vol ijzer.",
+false
+]
+]
+}

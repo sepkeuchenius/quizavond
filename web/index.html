@@ -94,6 +94,32 @@
   #buzz .qhead { font-size: 18px; font-weight: 800; color: var(--muted); text-align: center; margin: 4px 0 8px; }
   #buzz .qtext { font-size: 19px; font-weight: 800; text-align: center; line-height: 1.3; padding: 0 6px 12px; max-height: 22vh; overflow: auto; }
   #question.myturn .qhead { color: var(--accent); font-size: 22px; }
+
+  /* Number pad (estimate) */
+  .kp { display: flex; flex-direction: column; gap: 10px; }
+  .kp-disp { background: #fff; color: #1b1240; border-radius: 16px; padding: 14px 18px; text-align: right; font-size: 34px; font-weight: 900; min-height: 64px;
+             display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; overflow: hidden; }
+  .kp-disp small { font-size: 18px; color: #6b6290; }
+  .kp-keys { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 10px; }
+  .key { border: 0; border-radius: 16px; font: inherit; font-size: 30px; font-weight: 900; color: #fff; background: rgba(255,255,255,.14); }
+  .key:active { transform: scale(.95); }
+  .key.ok { background: var(--accent); color: #23104d; }
+  .key.ok:disabled { opacity: .4; }
+  /* Lists (order, vote, bet) */
+  .list { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  .row-btn { border: 0; border-radius: 16px; font: inherit; font-size: 20px; font-weight: 800; color: #fff; background: rgba(255,255,255,.12);
+             padding: 16px 18px; display: flex; align-items: center; gap: 14px; text-align: left; min-height: 62px; }
+  .row-btn:active { transform: scale(.98); }
+  .row-btn .num { width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 900;
+                  background: rgba(255,255,255,.15); color: var(--muted); }
+  .row-btn.set .num { background: var(--accent); color: #23104d; }
+  .row-btn.set { background: rgba(255,176,32,.18); }
+  .row-btn .av { font-size: 30px; }
+  .row-btn .amt { margin-left: auto; font-weight: 900; color: var(--accent); }
+  .done-btn { margin-top: 4px; }
+  .done-btn:disabled { opacity: .35; }
+  .me .tm { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--tc, transparent); color: #fff; margin-left: 4px; }
+  .me .tm:empty { display: none; }
 </style>
 </head>
 <body>
@@ -134,6 +160,16 @@
   <div class="tbar"><i id="bzBar"></i></div>
   <div class="bz-wrap"><button class="bz-btn" id="bzBtn" type="button">DRUK!</button></div>
   <div class="sub bz-note" id="bzNote">Weet je het? Druk als eerste!</div>
+</section>
+
+<section id="bet" class="screen">
+  <div class="topbar"><span class="me"><span class="av"></span><span class="nm"></span></span><span class="score"></span></div>
+  <div class="center" style="display:flex;flex-direction:column;margin:14px 0 18px">
+    <div class="big">💰 Alles of niets!</div>
+    <div class="sub">Hoeveel zet je in op de laatste vraag? Goed = erbij, fout = eraf.</div>
+  </div>
+  <div class="tbar"><i id="betBar"></i></div>
+  <div class="list" id="betList"></div>
 </section>
 
 <section id="locked" class="screen center">

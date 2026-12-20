@@ -25,6 +25,8 @@ let wantJoin = false;    // has the user pressed "Meedoen"?
 let qIdx = 0;
 let barRaf = 0;
 let score = 0;
+let myAvatar = '';
+document.querySelectorAll('.me').forEach((m) => m.insertAdjacentHTML('beforeend', '<span class="tm"></span>'));
 
 $('#name').value = myName;
 $('#code').value = room;
@@ -39,6 +41,7 @@ function setMe(name, avatar) {
   document.querySelectorAll('.me .nm').forEach((e) => (e.textContent = name));
   document.querySelectorAll('.me .av').forEach((e) => (e.textContent = avatar));
   $('#waitAv').textContent = avatar;
+  myAvatar = avatar;
 }
 function setScore(s) {
   score = s;
@@ -128,11 +131,75 @@ function handle(m) {
       break;
     case 'question': closeChat(); return showQuestion(m);
     case 'buzzer': closeChat(); return showBuzzer(m);
+    case 'wager': closeChat(); return showBet(m);
+    case 'team': return setTeam(m.team);
     case 'your-turn': closeChat(); buzz([60, 40, 60]); return showQuestion(m, true);
     case 'locked': return showLocked(m);
     case 'result': return showResult(m);
     case 'final': return showFinal(m);
   }
+}
+
+function setTeam(t) {
+  document.querySelectorAll('.me .tm').forEach((e) => { e.textContent = t ? `${t.icon} ${t.name}` : ''; e.style.setProperty('--tc', t ? t.color : 'transparent'); });
+}
+function answered(d) {
+  send(Object.assign({ type: 'answer', idx: qIdx }, d));
+  buzz(20);
+  cancelAnimationFrame(barRaf);
+  show('locked');
+}
+function buildEstimate(grid, m) {
+  grid.className = 'grid kp';
+  grid.innerHTML = `<div class="kp-disp"><span id="kpVal">0</span><small>${m.unit ? esc(m.unit) : ''}</small></div><div class="kp-keys">${
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].map((k) => `<button class="key ${k === '✓' ? 'ok' : ''}" data-k="${k}">${k}</button>`).join('')}</div>`;
+  let val = '';
+  const disp = grid.querySelector('#kpVal'), ok = grid.querySelector('.key.ok');
+  const render = () => { disp.textContent = val ? (m.unit ? Number(val).toLocaleString('nl-NL') : val) : '0'; ok.disabled = !val; };
+  render();
+  grid.querySelector('.kp-keys').addEventListener('click', (e) => {
+    const k = e.target.closest('.key'); if (!k) return;
+    const key = k.dataset.k;
+    if (key === '⌫') val = val.slice(0, -1);
+    else if (key === '✓') { if (val) answered({ value: Number(val) }); return; }
+    else if (val.length < 10) val = (val + key).replace(/^0+(?=\d)/, '');
+    buzz(8); render();
+  });
+}
+function buildOrder(grid, m) {
+  grid.className = 'grid list';
+  const picked = [];
+  grid.innerHTML = m.items.map((it, i) => `<button class="row-btn" data-i="${i}"><span class="num"></span><span>${esc(it)}</span></button>`).join('') +
+    '<button class="primary done-btn" disabled>Klaar ✓</button>';
+  const rows = [...grid.querySelectorAll('.row-btn')], done = grid.querySelector('.done-btn');
+  const render = () => {
+    rows.forEach((r, i) => { const n = picked.indexOf(i); r.classList.toggle('set', n >= 0); r.querySelector('.num').textContent = n >= 0 ? n + 1 : ''; });
+    done.disabled = picked.length !== rows.length;
+  };
+  rows.forEach((r, i) => r.addEventListener('click', () => {
+    const n = picked.indexOf(i);
+    if (n >= 0) picked.splice(n, 1); else picked.push(i);
+    buzz(10); render();
+  }));
+  done.addEventListener('click', () => { if (picked.length === rows.length) answered({ order: picked.slice() }); });
+  render();
+}
+function buildVote(grid, m) {
+  grid.className = 'grid list';
+  grid.innerHTML = m.players.filter((p) => !p.me).map((p) =>
+    `<button class="row-btn" data-i="${p.i}"><span class="av">${p.avatar}</span><span>${esc(p.name)}</span></button>`).join('');
+  grid.querySelectorAll('.row-btn').forEach((b) => b.addEventListener('click', () => answered({ vote: +b.dataset.i }), { once: true }));
+}
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function showBet(m) {
+  $('#betList').innerHTML = m.options.map((o) => `<button class="row-btn" data-p="${o.pct}"><span>${
+    { 0: 'Niets', 25: 'Een kwart', 50: 'De helft', 100: 'Alles!' }[o.pct]}</span><span class="amt">${o.amount} pt</span></button>`).join('');
+  $('#betList').querySelectorAll('.row-btn').forEach((b) => b.addEventListener('click', () => {
+    send({ type: 'wager', pct: +b.dataset.p }); buzz(30); cancelAnimationFrame(barRaf);
+  }, { once: true }));
+  runBar($('#betBar'), m.leftMs, m.limitMs);
+  show('bet');
 }
 
 function showQuestion(m, myTurn) {
@@ -141,8 +208,12 @@ function showQuestion(m, myTurn) {
   $('#qHead').textContent = myTurn ? 'Jij mag! Kies snel 👇' : `Vraag ${m.idx}/${m.total}`;
   $('#qText').textContent = m.question;
   const grid = $('#grid');
-  grid.className = 'grid' + (m.answers.length === 2 ? ' two' : '');
   grid.innerHTML = '';
+  if (m.kind === 'estimate') buildEstimate(grid, m);
+  else if (m.kind === 'order') buildOrder(grid, m);
+  else if (m.kind === 'vote') buildVote(grid, m);
+  else grid.className = 'grid' + (m.answers.length === 2 ? ' two' : '');
+  if (!m.kind || m.kind === 'multiple') 
   m.answers.forEach((a, i) => {
     const b = document.createElement('button');
     b.className = `btn b${i}`;
@@ -201,7 +272,7 @@ $('#bzBtn').addEventListener('pointerdown', (e) => {
 function showLocked(m) {
   cancelAnimationFrame(barRaf);
   const t = { right: ['Antwoord verstuurd', 'Kijk op de tv…'], wrong: [`Fout! −${m.penalty}`, 'Je bent af voor deze vraag.'], slow: [`Te laat! −${m.penalty}`, 'Je bent af voor deze vraag.'] }[m.buzz]
-    || ['Antwoord verstuurd', 'Even wachten op de rest…'];
+    || (m.wager != null ? [`Inzet: ${m.wager} pt`, 'Wacht op de laatste vraag…'] : ['Antwoord verstuurd', 'Even wachten op de rest…']);
   $('#lockTitle').textContent = t[0];
   $('#lockSub').textContent = t[1];
   if (m.buzz === 'wrong' || m.buzz === 'slow') buzz(300);
@@ -212,12 +283,14 @@ function showResult(m) {
   cancelAnimationFrame(barRaf);
   setScore(m.score);
   const el = $('#result');
-  el.className = 'screen center ' + (m.correct ? 'good' : m.answered ? 'bad' : 'none');
-  $('#resIcon').textContent = m.correct ? '✓' : m.answered ? '✗' : '⏰';
+  const plus = !m.correct && m.points > 0; // e.g. second-best estimate: not right, but points
+  el.className = 'screen center ' + (m.correct || plus ? 'good' : m.answered ? 'bad' : 'none');
+  $('#resIcon').textContent = m.correct ? '✓' : plus ? '👍' : m.answered ? '✗' : '⏰';
   $('#resTitle').textContent = m.correct ? (m.streak >= 3 ? `Goed! 🔥 ${m.streak} op rij` : 'Goed!') : m.answered ? 'Helaas, fout'
     : m.buzz ? (m.winner ? `${m.winner} was je voor` : 'Niet gebuzzd') : 'Te laat!';
   $('#resPoints').textContent = m.points < 0 ? `${m.points}` : `+${m.points}`;
-  $('#resAnswer').textContent = m.correct ? '' : `Het juiste antwoord was: ${m.correctAnswer}`;
+  if (m.title) $('#resTitle').textContent = m.title;
+  $('#resAnswer').textContent = m.sub != null ? m.sub : m.correct ? '' : `Het juiste antwoord was: ${m.correctAnswer}`;
   $('#resRank').textContent = `Je staat ${m.rank}e van ${m.players} · ${m.score} punten`;
   buzz(m.correct ? [40, 60, 40] : 200);
   show('result');
@@ -228,6 +301,7 @@ function showFinal(m) {
   $('#finTrophy').textContent = ['🏆', '🥈', '🥉'][m.rank - 1] || '🎉';
   $('#finTitle').textContent = m.rank === 1 ? 'Je hebt gewonnen!' : `Je bent ${m.rank}e geworden`;
   $('#finSub').textContent = `${m.score} punten · ${m.players} spelers. Wacht op een nieuw spel op de tv.`;
+  if (m.team) $('#finSub').textContent = (m.teamWon ? `${m.team.icon} Team ${m.team.name} heeft gewonnen! ` : `${m.team.icon} Team ${m.team.name} heeft niet gewonnen. `) + $('#finSub').textContent;
   buzz(m.rank === 1 ? [60, 80, 60, 80, 200] : 80);
   show('final');
 }

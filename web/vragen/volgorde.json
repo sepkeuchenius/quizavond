@@ -1,0 +1,786 @@
+{
+"name": "Op volgorde",
+"type": "order",
+"items": [
+[
+1,
+"Van dichtbij naar ver van de zon",
+[
+[
+"Mercurius",
+1,
+""
+],
+[
+"Venus",
+2,
+""
+],
+[
+"Aarde",
+3,
+""
+],
+[
+"Mars",
+4,
+""
+]
+]
+],
+[
+1,
+"Van licht naar zwaar",
+[
+[
+"Kolibrie",
+0.004,
+"± 4 gram"
+],
+[
+"Kat",
+4,
+"± 4 kg"
+],
+[
+"Mens",
+75,
+"± 75 kg"
+],
+[
+"Olifant",
+5000,
+"± 5000 kg"
+]
+]
+],
+[
+1,
+"Van weinig naar veel poten",
+[
+[
+"Kip",
+2,
+"2"
+],
+[
+"Hond",
+4,
+"4"
+],
+[
+"Mier",
+6,
+"6"
+],
+[
+"Spin",
+8,
+"8"
+]
+]
+],
+[
+1,
+"Van oud naar nieuw",
+[
+[
+"De Nachtwacht",
+1642,
+"1642"
+],
+[
+"Eiffeltoren",
+1889,
+"1889"
+],
+[
+"Maanlanding",
+1969,
+"1969"
+],
+[
+"Eerste iPhone",
+2007,
+"2007"
+]
+]
+],
+[
+1,
+"Van weinig naar veel spelers in het veld (per team)",
+[
+[
+"Basketbal",
+5,
+"5"
+],
+[
+"Volleybal",
+6,
+"6"
+],
+[
+"Korfbal",
+8,
+"8"
+],
+[
+"Voetbal",
+11,
+"11"
+]
+]
+],
+[
+1,
+"Van koud naar warm",
+[
+[
+"IJs smelt",
+0,
+"0 °C"
+],
+[
+"Lichaamstemperatuur",
+37,
+"37 °C"
+],
+[
+"Water kookt",
+100,
+"100 °C"
+],
+[
+"Oppervlak van de zon",
+5500,
+"± 5500 °C"
+]
+]
+],
+[
+1,
+"Van noord naar zuid",
+[
+[
+"Groningen",
+4,
+""
+],
+[
+"Zwolle",
+3,
+""
+],
+[
+"Utrecht",
+2,
+""
+],
+[
+"Maastricht",
+1,
+""
+]
+]
+],
+[
+1,
+"Van oud naar nieuw (koningshuis)",
+[
+[
+"Wilhelmina",
+1890,
+"1890"
+],
+[
+"Juliana",
+1948,
+"1948"
+],
+[
+"Beatrix",
+1980,
+"1980"
+],
+[
+"Willem-Alexander",
+2013,
+"2013"
+]
+]
+],
+[
+1,
+"Van dichtbij naar ver van Amsterdam",
+[
+[
+"Utrecht",
+40,
+"± 35 km"
+],
+[
+"Brussel",
+175,
+"± 175 km"
+],
+[
+"Parijs",
+430,
+"± 430 km"
+],
+[
+"Rome",
+1300,
+"± 1300 km"
+]
+]
+],
+[
+2,
+"Van kort naar lang",
+[
+[
+"Afsluitdijk",
+32,
+"32 km"
+],
+[
+"Marathon",
+42,
+"42 km"
+],
+[
+"Rijn",
+1230,
+"± 1230 km"
+],
+[
+"Nijl",
+6650,
+"± 6650 km"
+]
+]
+],
+[
+2,
+"Van weinig naar veel inwoners",
+[
+[
+"Utrecht",
+370,
+"± 370.000"
+],
+[
+"Den Haag",
+560,
+"± 560.000"
+],
+[
+"Rotterdam",
+670,
+"± 670.000"
+],
+[
+"Amsterdam",
+930,
+"± 930.000"
+]
+]
+],
+[
+2,
+"Van oud naar nieuw (uitvindingen)",
+[
+[
+"Boekdrukkunst",
+1450,
+"± 1450"
+],
+[
+"Stoommachine van Watt",
+1769,
+"1769"
+],
+[
+"Telefoon",
+1876,
+"1876"
+],
+[
+"World Wide Web",
+1989,
+"1989"
+]
+]
+],
+[
+2,
+"Van dichtbij naar ver van de zon",
+[
+[
+"Jupiter",
+5,
+""
+],
+[
+"Saturnus",
+6,
+""
+],
+[
+"Uranus",
+7,
+""
+],
+[
+"Neptunus",
+8,
+""
+]
+]
+],
+[
+2,
+"Van laag naar hoog",
+[
+[
+"Domtoren",
+112,
+"112 m"
+],
+[
+"Vaalserberg",
+322,
+"322 m"
+],
+[
+"Eiffeltoren",
+330,
+"330 m"
+],
+[
+"Burj Khalifa",
+828,
+"828 m"
+]
+]
+],
+[
+2,
+"Van oud naar nieuw (opgericht)",
+[
+[
+"Albert Heijn",
+1887,
+"1887"
+],
+[
+"Philips",
+1891,
+"1891"
+],
+[
+"KLM",
+1919,
+"1919"
+],
+[
+"Bol.com",
+1999,
+"1999"
+]
+]
+],
+[
+2,
+"Van traag naar snel (topsnelheid)",
+[
+[
+"Slak",
+0.05,
+"± 0,05 km/u"
+],
+[
+"Usain Bolt",
+44,
+"± 44 km/u"
+],
+[
+"Paard",
+70,
+"± 70 km/u"
+],
+[
+"Jachtluipaard",
+110,
+"± 110 km/u"
+]
+]
+],
+[
+2,
+"Van oud naar nieuw (films)",
+[
+[
+"Jaws",
+1975,
+"1975"
+],
+[
+"Titanic",
+1997,
+"1997"
+],
+[
+"Avatar",
+2009,
+"2009"
+],
+[
+"Barbie",
+2023,
+"2023"
+]
+]
+],
+[
+2,
+"Van oud naar nieuw (spelcomputers)",
+[
+[
+"Game Boy",
+1989,
+"1989"
+],
+[
+"PlayStation",
+1994,
+"1994"
+],
+[
+"Wii",
+2006,
+"2006"
+],
+[
+"Nintendo Switch",
+2017,
+"2017"
+]
+]
+],
+[
+2,
+"Van weinig naar veel inwoners (landen)",
+[
+[
+"België",
+11.8,
+"± 12 miljoen"
+],
+[
+"Nederland",
+18,
+"± 18 miljoen"
+],
+[
+"Spanje",
+48,
+"± 48 miljoen"
+],
+[
+"Duitsland",
+84,
+"± 84 miljoen"
+]
+]
+],
+[
+2,
+"Van west naar oost",
+[
+[
+"Den Haag",
+1,
+""
+],
+[
+"Utrecht",
+2,
+""
+],
+[
+"Arnhem",
+3,
+""
+],
+[
+"Enschede",
+4,
+""
+]
+]
+],
+[
+2,
+"Van oud naar nieuw",
+[
+[
+"Colosseum gebouwd",
+80,
+"± 80 n.Chr."
+],
+[
+"Columbus in Amerika",
+1492,
+"1492"
+],
+[
+"Franse Revolutie",
+1789,
+"1789"
+],
+[
+"Eerste Wereldoorlog",
+1914,
+"1914"
+]
+]
+],
+[
+2,
+"Van oud naar nieuw (sociale media)",
+[
+[
+"Facebook",
+2004,
+"2004"
+],
+[
+"YouTube",
+2005,
+"2005"
+],
+[
+"Instagram",
+2010,
+"2010"
+],
+[
+"TikTok",
+2016,
+"2016"
+]
+]
+],
+[
+2,
+"Van weinig naar veel snaren",
+[
+[
+"Basgitaar",
+4,
+"4"
+],
+[
+"Gitaar",
+6,
+"6"
+],
+[
+"12-snarige gitaar",
+12,
+"12"
+],
+[
+"Concertharp",
+47,
+"47"
+]
+]
+],
+[
+2,
+"Van oud naar nieuw (Harry Potter)",
+[
+[
+"De Steen der Wijzen",
+1997,
+"1997"
+],
+[
+"De Geheime Kamer",
+1998,
+"1998"
+],
+[
+"De Gevangene van Azkaban",
+1999,
+"1999"
+],
+[
+"De Vuurbeker",
+2000,
+"2000"
+]
+]
+],
+[
+2,
+"Van weinig naar veel calorieën (per 100 gram)",
+[
+[
+"Komkommer",
+12,
+"± 12 kcal"
+],
+[
+"Appel",
+52,
+"± 52 kcal"
+],
+[
+"Brood",
+250,
+"± 250 kcal"
+],
+[
+"Pindakaas",
+590,
+"± 590 kcal"
+]
+]
+],
+[
+2,
+"Van kort naar lang leven",
+[
+[
+"Muis",
+2,
+"± 2 jaar"
+],
+[
+"Hond",
+13,
+"± 13 jaar"
+],
+[
+"Mens",
+80,
+"± 80 jaar"
+],
+[
+"Groenlandse haai",
+400,
+"± 400 jaar"
+]
+]
+],
+[
+2,
+"Van oud naar nieuw (Amerikaanse presidenten)",
+[
+[
+"Bill Clinton",
+1993,
+"1993"
+],
+[
+"George W. Bush",
+2001,
+"2001"
+],
+[
+"Barack Obama",
+2009,
+"2009"
+],
+[
+"Donald Trump",
+2017,
+"2017"
+]
+]
+],
+[
+3,
+"Van oud naar nieuw (Songfestival-winst)",
+[
+[
+"Corry Brokken",
+1957,
+"1957"
+],
+[
+"Lenny Kuhr",
+1969,
+"1969"
+],
+[
+"Teach-In",
+1975,
+"1975"
+],
+[
+"Duncan Laurence",
+2019,
+"2019"
+]
+]
+],
+[
+3,
+"Van klein naar groot (doorsnede)",
+[
+[
+"Maan",
+3474,
+"3474 km"
+],
+[
+"Mercurius",
+4879,
+"4879 km"
+],
+[
+"Mars",
+6779,
+"6779 km"
+],
+[
+"Aarde",
+12742,
+"12.742 km"
+]
+]
+],
+[
+3,
+"Van klein naar groot (oppervlakte)",
+[
+[
+"Nederland",
+42,
+"± 42.000 km²"
+],
+[
+"Duitsland",
+357,
+"± 357.000 km²"
+],
+[
+"Frankrijk",
+550,
+"± 550.000 km²"
+],
+[
+"Rusland",
+17000,
+"± 17 miljoen km²"
+]
+]
+]
+]
+}
