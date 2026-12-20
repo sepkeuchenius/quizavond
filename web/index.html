@@ -10,7 +10,7 @@
           --c0: #e5484d; --c1: #2f7cf6; --c2: #e8a400; --c3: #2fa84f; }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
-  body { font-family: "Nunito", "Segoe UI", Roboto, system-ui, sans-serif; color: var(--ink); overflow: hidden;
+  body { font-family: 'Cinzel', Georgia, serif; color: var(--ink); overflow: hidden;
          background: radial-gradient(700px 600px at 20% 0%, var(--bg2), var(--bg1) 70%) fixed; user-select: none; -webkit-user-select: none; }
   .screen { position: fixed; inset: 0; display: none; flex-direction: column; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
   .screen.on { display: flex; }
@@ -143,6 +143,8 @@
   .teampick .tp.on { background: var(--tc); }
   @font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 400 900; font-display: swap; src: url(/cinzel.woff2) format('woff2'); }
   h1, #psplash div { font-family: 'Cinzel', Georgia, serif; letter-spacing: 1px; }
+  .qtext { font-family: 'Cinzel', Georgia, serif; font-weight: 700; }
+  button, input, select { font-family: inherit; }
 </style>
 </head>
 <body>
