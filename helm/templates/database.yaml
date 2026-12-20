@@ -18,4 +18,9 @@ spec:
   storage:
     size: {{ .Values.database.size }}
     storageClass: {{ .Values.database.storageClass }}
+  {{- with .Values.database.node }}
+  affinity:
+    nodeSelector:
+      kubernetes.io/hostname: {{ . }}
+  {{- end }}
 {{- end }}

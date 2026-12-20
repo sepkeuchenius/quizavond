@@ -12,3 +12,5 @@ database:
   enabled: true
   size: 1Gi
   storageClass: local-path
+  # Postgres cannot signal its own processes under hp-server's AppArmor (Ubuntu 26.04); run it where moneymap-db runs.
+  node: raspberrypi
