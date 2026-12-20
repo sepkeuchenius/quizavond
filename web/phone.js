@@ -160,7 +160,7 @@ function handle(m) {
       $('#waitTitle').textContent = m.out ? '💀 Je ligt eruit' : `Vraag ${m.idx} van ${m.total}`;
       $('#waitSub').textContent = m.out ? 'Kijk mee hoe de rest het doet…'
         : m.buzz ? '🔔 Buzzervraag! Houd je vinger klaar…'
-        : m.jokers ? `🎲 Je hebt nog ${m.jokers} ${m.jokers === 1 ? 'joker' : 'jokers'}. Durf je straks dubbel of niks?`
+        : m.jokers ? `🃏 Je hebt nog ${m.jokers} ${m.jokers === 1 ? 'joker' : 'jokers'}. Zet je er straks een in?`
         : m.alive ? `💀 Afvaller: nog ${m.alive} over. Fout = eruit!` : 'Lees de vraag op de tv…';
       show('wait');
       break;
@@ -249,7 +249,7 @@ const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 function showBet(m) {
   $('#betList').innerHTML = m.options.map((o) => `<button class="row-btn" data-p="${o.pct}"><span>${
-    { 0: 'Niets', 25: 'Een kwart', 50: 'De helft', 100: 'Alles!' }[o.pct]}</span><span class="amt">${o.amount} pt</span></button>`).join('');
+    { 0: 'Niets', 10: 'Een beetje (10%)', 20: 'Wat meer (20%)', 30: 'Flink (30%)' }[o.pct] || o.pct + '%'}</span><span class="amt">${o.amount} pt</span></button>`).join('');
   $('#betList').querySelectorAll('.row-btn').forEach((b) => b.addEventListener('click', () => {
     send({ type: 'wager', pct: +b.dataset.p }); buzz(30); cancelAnimationFrame(barRaf);
   }, { once: true }));
@@ -289,13 +289,13 @@ function showQuestion(m, myTurn) {
   runBar($('#tbar'), m.leftMs, m.limitMs);
   show('question');
 }
-// "Dubbel of niks" joker: one tap before answering doubles the points, or costs 500 when wrong.
+// Joker: one tap before answering doubles the points, or costs 500 when wrong.
 function setDouble(on, left) {
   const b = $('#dbl');
   b.classList.toggle('on', on);
   b.disabled = on;
-  b.innerHTML = on ? '🎲 <b>Dubbel of niks staat aan!</b><small>Goed = dubbele punten · fout = −500</small>'
-    : `🎲 <b>Dubbel of niks?</b><small>Tik vóór je antwoordt · nog ${left} ${left === 1 ? 'joker' : 'jokers'}</small>`;
+  b.innerHTML = on ? '🃏 <b>Joker ingezet!</b><small>Goed = dubbele punten · fout = −500</small>'
+    : `🃏 <b>Joker inzetten?</b><small>Tik vóór je antwoordt · nog ${left} ${left === 1 ? 'joker' : 'jokers'}</small>`;
   if (on) buzz([30, 40, 30]);
 }
 $('#dbl').addEventListener('click', () => { if (!$('#dbl').classList.contains('on')) send({ type: 'double', idx: qIdx }); });

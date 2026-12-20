@@ -29,11 +29,11 @@ const MUSIC = [['Rustig', 0.45], ['Alleen tussendoor', 0.45], ['Zacht', 0.2], ['
 const SOURCES = ['Nederlands', 'Engels (Open Trivia DB)', 'Marktplaats'];
 const MODES = ['Klassiek', 'Buzzer', 'Gemengd', 'Afvaller', 'Geen haast'];
 const JOKERS = ['Uit', '1 per speler', '2 per speler', '3 per speler'];
-const DOUBLE_PENALTY = 500; // a lost "dubbel of niks" costs this much
+const DOUBLE_PENALTY = 500; // a wrong answer with a joker costs this much
 // Icon and one-line explanation per option, shown in the option picker (OK on a lobby row).
 const OPT_INFO = {
   mode: [['🏁', 'Iedereen antwoordt tegelijk. Hoe sneller, hoe meer punten.'], ['🔔', 'Wie het eerst drukt mag antwoorden. Fout = −500 en de rest krijgt een kans.'],
-    ['🔀', 'Per vraag een verrassing: de ene keer klassiek, de andere keer buzzer.'], ['💀', 'Fout of te laat? Dan lig je eruit. Wie blijft als laatste over?'],
+    ['🔀', 'Meestal antwoordt iedereen tegelijk, soms is het een buzzervraag. Hoe vaak stel je in bij Buzzervragen.'], ['💀', 'Fout of te laat? Dan lig je eruit. Wie blijft als laatste over?'],
     ['🐢', 'Goed = 1000 punten, hoe snel je bent maakt niet uit. Lekker rustig.']],
   src: [['🇳🇱', 'Onze eigen vragen, met foto’s, muziek en spelletjes.'], ['🇬🇧', 'Duizenden Engelse vragen uit de Open Trivia DB.'],
     ['🛒', 'Quizzen die anderen hebben gemaakt. Zelf een quiz maken? Ga naar /maken op je telefoon of computer.']],
@@ -43,12 +43,18 @@ const OPT_INFO = {
   teams: [['👤', 'Ieder voor zich.'], ['🔴🔵', 'Twee teams tegen elkaar.'], ['🔴🔵🟡', 'Drie teams.'], ['🔴🔵🟡🟢', 'Vier teams.']],
   teampick: [['🎲', 'De tv verdeelt iedereen eerlijk bij de start.'], ['📱', 'Iedereen kiest in de wachtkamer zelf een team op de telefoon.']],
   teamscore: [['⚖️', 'Gemiddelde per speler: eerlijk als de teams niet even groot zijn.'], ['➕', 'Alle punten opgeteld: een groter team heeft een voordeel.']],
-  final: [['✋', 'Gewoon een laatste vraag.'], ['💰', 'Voor de laatste vraag zet iedereen een deel van z’n punten in. Goed = erbij, fout = kwijt.']],
-  jokers: [['✋', 'Geen jokers.'], ['🎲', 'Eén keer per spel tik je op je telefoon "Dubbel of niks" vóór je antwoordt: goed = dubbele punten, fout = −500.'],
-    ['🎲🎲', 'Twee keer per spel dubbel of niks spelen.'], ['🎲🎲🎲', 'Drie keer per spel dubbel of niks spelen.']],
+  final: [['✋', 'Gewoon een laatste vraag.'], ['💰', 'Voor de laatste vraag zet iedereen tot 30% van z’n punten in. Goed = erbij, fout = eraf. Spannend, maar de stand draait niet helemaal om.']],
+  jokers: [['✋', 'Geen jokers.'], ['🃏', 'Eén keer per spel zet je op je telefoon een joker in vóór je antwoordt: goed = dubbele punten, fout = −500.'],
+    ['🃏🃏', 'Twee jokers per speler: goed = dubbele punten, fout = −500.'], ['🃏🃏🃏', 'Drie jokers per speler: goed = dubbele punten, fout = −500.']],
+  buzztime: [['⚡', '3 seconden om te antwoorden na het drukken: alleen wie het echt weet, drukt.'], ['⏱️', '4 seconden om te antwoorden na het drukken.'],
+    ['🕐', '5 seconden om te antwoorden na het drukken.'], ['🐢', '7 seconden: ruim de tijd na het drukken.']],
+  buzzmix: [['🔔', 'Ongeveer 1 op de 10 vragen is een buzzervraag.'], ['🔔', 'Ongeveer 1 op de 4 vragen is een buzzervraag.'],
+    ['🔔🔔', 'Ongeveer 1 op de 3 vragen is een buzzervraag.'], ['🔔🔔🔔', 'De helft van de vragen is een buzzervraag.']],
   music: [['🎹', 'Rustige achtergrondmuziek, ook tijdens de vragen.'], ['🤫', 'Muziek in de wachtkamer en bij de stand, stil tijdens de vragen.'], ['🔉', 'Rustig en extra zacht.'], ['🔇', 'Geen muziek, alleen geluidjes.']],
 };
-const BUZZ_ANSWER_MS = 7000;  // time the buzzing player gets to pick an answer
+const BUZZ_TIMES = [3, 4, 5, 7]; // seconds the buzzing player gets to pick an answer (setting 'buzztime')
+const BUZZ_MIX = [10, 25, 33, 50]; // Gemengd: share of multiple-choice questions that are buzzer questions (setting 'buzzmix')
+const buzzMs = () => (BUZZ_TIMES[S.settings.buzztime] || 4) * 1000;
 const BUZZ_PENALTY = 500;     // points lost for a wrong (or no) answer after buzzing
 // Dutch question bank: web/vragen/<slug>.json, written for QueGenius.
 const NL_CATS = [
@@ -103,7 +109,7 @@ const TEAM_OPTS = ['Uit', '2 teams', '3 teams', '4 teams'];
 const TEAM_PICK = ['Willekeurig', 'Zelf kiezen'];
 const TEAM_SCORE = ['Gemiddelde', 'Opgeteld'];
 const WAGER_MS = 15000;
-const WAGER_PCTS = [0, 25, 50, 100];
+const WAGER_PCTS = [0, 10, 20, 30]; // final question stakes: kept small so the ranking doesn't flip
 const TIMES = [10, 15, 20, 30];
 const INTRO_MS = 3500;
 
@@ -111,7 +117,7 @@ const S = {
   phase: 'lobby', // lobby | loading | error | intro | question | reveal | scores | final
   players: new Map(), // token -> player
   conns: new Map(), // connId -> token
-  settings: load('qa_settings', { mpick: [], mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, teams: 0, teampick: 0, teamscore: 0, final: 0, jokers: 0, music: 0 }),
+  settings: load('qa_settings', { mpick: [], mode: 0, src: 0, ncat: 0, cat: 0, diff: 0, count: 1, time: 2, teams: 0, teampick: 0, teamscore: 0, final: 0, jokers: 0, music: 0, buzztime: 1, buzzmix: 1 }),
   focus: 10,
   questions: [],
   qi: -1,
@@ -333,6 +339,8 @@ function settingDefs() {
   const nl = S.settings.src === 0;
   return [
     ['mode', 'Spelvorm', MODES],
+    ...(S.settings.mode === 2 ? [['buzzmix', '↳ Buzzervragen', BUZZ_MIX.map((n) => n + '%')]] : []),
+    ...(S.settings.mode === 1 || S.settings.mode === 2 ? [['buzztime', '↳ Antwoordtijd na drukken', BUZZ_TIMES.map((n) => n + ' sec')]] : []),
     ['src', 'Vragen', SOURCES],
     S.settings.src === 2 ? ['market', 'Quiz', (S.market || []).map((q) => q.name)]
       : [nl ? 'ncat' : 'cat', 'Categorie', (nl ? NL_CATS : CATEGORIES).map((c) => c[1])],
@@ -341,8 +349,8 @@ function settingDefs() {
     ['time', 'Tijd per vraag', TIMES.map((t) => t + ' sec')],
     ['teams', 'Teams', TEAM_OPTS],
     ...(S.settings.teams ? [['teampick', '↳ Teamindeling', TEAM_PICK], ['teamscore', '↳ Teamscore', TEAM_SCORE]] : []),
-    ['final', '💰 Slotvraag: alles of niets', ['Uit', 'Aan']],
-    ['jokers', '🎲 Jokers: dubbel of niks', JOKERS],
+    ['final', '💰 Slotvraag met inzet', ['Uit', 'Aan']],
+    ['jokers', '🃏 Jokers (×2 punten)', JOKERS],
     ['music', 'Muziek', MUSIC.map((m) => m[0])],
   ];
 }
@@ -357,6 +365,7 @@ function renderSettings() {
   const ready = connectedPlayers().length > 0, half = Math.ceil(START / 2);
   // Two columns of compact cards, filled top-to-bottom: ▲▼ walks down the left column, then the right.
   $('#settings').style.gridTemplateRows = `repeat(${half}, auto) auto`;
+  $('#settings').classList.toggle('many', START > 12); // lots of options: label and value on one line
   $('#settings').innerHTML = rows +
     `<div class="row start ${ready ? '' : 'disabled'} ${S.focus === START ? 'focus' : ''}" data-i="${START}" style="grid-row:${half + 1};grid-column:1 / -1">${ready ? 'Start de quiz ▶' : 'Wachten op spelers…'}</div>`;
 }
@@ -899,8 +908,12 @@ async function startGame() {
     S.mixMode = S.settings.mode === 2;
     S.elim = S.settings.mode === 3;  // Afvaller: wrong = out
     S.flat = S.settings.mode === 4;  // Geen haast: no speed bonus
-    S.questions.forEach((q, i) => (q.buzz = i % 2 === 1)); // Gemengd: alternate, shuffled below
-    if (S.mixMode) shuffle(S.questions.map((q) => q.buzz)).forEach((b, i) => (S.questions[i].buzz = b));
+    S.questions.forEach((q) => (q.buzz = false));
+    if (S.mixMode) { // Gemengd: a configurable share of the multiple-choice questions become buzzer questions, at random
+      const mc = S.questions.filter((q) => q.kind === 'multiple');
+      const n = Math.max(1, Math.round(mc.length * (BUZZ_MIX[S.settings.buzzmix] ?? 25) / 100));
+      shuffle(mc).slice(0, n).forEach((q) => (q.buzz = true));
+    }
     setupTeams();
     S.wagerDone = false;
     if (S.settings.final && S.questions.length > 1) { // last question becomes the all-or-nothing one; it must be multiple choice
@@ -955,7 +968,7 @@ function resumeGame() {
 function resumePayload(p) {
   const now = performance.now(), m = { type: 'resumed' };
   if (S.phase === 'question') {
-    if (S.buzzQ) m.leftMs = S.buzz.current === p ? BUZZ_ANSWER_MS - (now - S.buzz.at) : null;
+    if (S.buzzQ) m.leftMs = S.buzz.current === p ? buzzMs() - (now - S.buzz.at) : null;
     else m.leftMs = S.limitMs - (now - S.qStart);
   } else if (S.phase === 'wager') m.leftMs = WAGER_MS - (now - S.wagerStart);
   if (m.leftMs != null) m.leftMs = Math.max(0, Math.round(m.leftMs));
@@ -990,7 +1003,7 @@ function nextQuestion() {
   // restart intro bar animation
   const bar = el.querySelector('.introbar i'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
   $('#qNum').textContent = `Vraag ${S.qi + 1} van ${S.questions.length}`;
-  $('#qCat').textContent = q.wager ? '💰 Alles of niets!' : [S.elim ? `💀 nog ${alivePlayers().length} over` : '', S.mixMode && q.kind === 'multiple' ? (S.buzzQ ? '🔔 Buzzer' : '✋ Iedereen') : '', q.cat, q.diff].filter(Boolean).join(' · ');
+  $('#qCat').textContent = q.wager ? '💰 Inzetvraag' : [S.elim ? `💀 nog ${alivePlayers().length} over` : '', S.mixMode && q.kind === 'multiple' ? (S.buzzQ ? '🔔 Buzzer' : '✋ Iedereen') : '', q.cat, q.diff].filter(Boolean).join(' · ');
   $('#question').classList.toggle('buzzq', !!S.buzzQ);
   $('#qText').textContent = q.question;
   el.classList.toggle('special', q.kind !== 'multiple');
@@ -1027,8 +1040,8 @@ function openAnswers() {
   S.tick = setInterval(() => {
     if (S.paused) return;
     if (S.buzzQ && S.buzz.current) { // clock is paused while someone answers
-      const left = BUZZ_ANSWER_MS - (performance.now() - S.buzz.at);
-      $('#buzzBar').style.width = Math.max(0, 100 * left / BUZZ_ANSWER_MS) + '%';
+      const left = buzzMs() - (performance.now() - S.buzz.at);
+      $('#buzzBar').style.width = Math.max(0, 100 * left / buzzMs()) + '%';
       if (left <= 0) buzzWrong(S.buzz.current, -1);
       return;
     }
@@ -1082,12 +1095,12 @@ function onAnswer(p, d) {
   maybeAllAnswered();
 }
 function lockedPayload(p) {
-  return S.doubles && S.doubles.has(p.token) ? { type: 'locked', title: 'Antwoord verstuurd', sub: '🎲 Dubbel of niks staat aan. Spannend…' } : { type: 'locked' };
+  return S.doubles && S.doubles.has(p.token) ? { type: 'locked', title: 'Antwoord verstuurd', sub: '🃏 Joker ingezet. Spannend…' } : { type: 'locked' };
 }
 function outPayload() { return { type: 'locked', title: '💀 Je ligt eruit', sub: 'Kijk mee hoe de rest het doet…' }; }
 function alivePlayers() { return [...S.players.values()].filter((p) => !p.out); }
 
-/* ---------- Jokers: "dubbel of niks" on one question, chosen on the phone before answering ---------- */
+/* ---------- Jokers: double points (or −500) on one question, chosen on the phone before answering ---------- */
 function onDouble(p, d) {
   if (!S.canDouble || (S.phase !== 'question' && S.phase !== 'intro') || d.idx !== S.qi + 1) return;
   if (S.doubles.has(p.token) || S.answers.has(p.token) || p.out || !(p.jokers > 0)) return;
@@ -1102,7 +1115,7 @@ function renderGambles(pop) {
   const el = $('#gambles');
   const list = [...(S.doubles || [])].map((t) => S.players.get(t)).filter(Boolean);
   el.classList.toggle('on', list.length > 0);
-  el.innerHTML = list.length ? `<span class="gb-lbl">🎲 Dubbel of niks:</span>` + list.map((o, i) => {
+  el.innerHTML = list.length ? `<span class="gb-lbl">🃏 Joker:</span>` + list.map((o, i) => {
     const res = S.phase === 'reveal' && o.last ? (o.last.correct ? 'won' : 'lost') : '';
     return `<span class="gb ${res} ${pop && i === list.length - 1 ? 'pop' : ''}">${o.avatar} ${esc(o.name)}${res ? (res === 'won' ? ' ✓' : ' ✗') : ''}</span>`;
   }).join('') : '';
@@ -1166,12 +1179,12 @@ function reveal() {
       p.score += points;
       p.last = { answered: true, correct, points, choice: a.choice };
     }
-    if (S.doubles.has(p.token)) { // dubbel of niks
+    if (S.doubles.has(p.token)) { // joker
       const won = p.last.correct, extra = won ? p.last.points : -DOUBLE_PENALTY;
       p.score += extra;
       p.last.points += extra;
       p.last.doubled = true;
-      p.last.title = won ? `🎲 Dubbel! +${p.last.points}` : `🎲 Dubbel of niks… −${DOUBLE_PENALTY}`;
+      p.last.title = won ? `🃏 Joker: dubbel! +${p.last.points}` : `🃏 Joker kwijt: −${DOUBLE_PENALTY}`;
       p.last.sub = `Nog ${p.jokers} ${p.jokers === 1 ? 'joker' : 'jokers'} over`;
     }
     p.last.before = before;
@@ -1205,9 +1218,9 @@ function buzzerPayload(p) {
 }
 function yourTurnPayload() {
   const q = S.questions[S.qi];
-  const left = Math.max(0, BUZZ_ANSWER_MS - (performance.now() - S.buzz.at));
+  const left = Math.max(0, buzzMs() - (performance.now() - S.buzz.at));
   return { type: 'your-turn', idx: S.qi + 1, total: S.questions.length, question: q.question, answers: q.answers,
-    removed: [...S.buzz.removed], leftMs: Math.round(left), limitMs: BUZZ_ANSWER_MS };
+    removed: [...S.buzz.removed], leftMs: Math.round(left), limitMs: buzzMs() };
 }
 function onBuzz(p, d) {
   const b = S.buzz;
@@ -1364,7 +1377,7 @@ function teamsHtml() {
     <span>${t.icon} Team ${t.name}</span><b>${fmt(t.score)}</b><small>${S.settings.teamscore === 1 ? 'opgeteld' : 'gem. per speler'} · ${t.n} ${t.n === 1 ? 'speler' : 'spelers'}</small></div>`).join('')}</div>`;
 }
 
-/* ---------- All-or-nothing final question ---------- */
+/* ---------- Final question with a (small) stake ---------- */
 function wagerPayload(p) {
   const base = Math.max(p.score, 500);
   const left = Math.max(0, WAGER_MS - (performance.now() - S.wagerStart));
@@ -1462,7 +1475,7 @@ function renderRace() {
       <span class="who">${esc(p.name)}${p.out ? ' 💀' : p.streak >= 3 ? ` <span class="streak">🔥${p.streak}</span>` : ''}</span>
       <div class="track"><i class="fill" style="width:${pct(prevScore(p))}%" data-w="${pct(p.score)}"></i>
         <span class="runner ${pct(p.score) > 62 ? 'flip' : ''}" style="left:${pct(prevScore(p))}%" data-l="${pct(p.score)}"><span class="av">${p.out ? '💀' : p.avatar}</span>
-          <span class="rs">${p.score}</span>${pts ? `<span class="dl ${pts < 0 ? 'neg' : ''}">${p.last.doubled ? '🎲 ' : ''}${pts > 0 ? '+' : ''}${pts}</span>` : ''}</span></div></div>`;
+          <span class="rs">${p.score}</span>${pts ? `<span class="dl ${pts < 0 ? 'neg' : ''}">${p.last.doubled ? '🃏 ' : ''}${pts > 0 ? '+' : ''}${pts}</span>` : ''}</span></div></div>`;
   }).join('');
   void sb.offsetWidth; // start transitions from the old positions (rAF does not run in a hidden page)
   setTimeout(() => sb.querySelectorAll('.lane').forEach((l) => {

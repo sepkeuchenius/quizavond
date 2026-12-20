@@ -10,7 +10,7 @@
           --c0: #c4394a; --c1: #2b6f9e; --c2: #cf9a1f; --c3: #2a9461; }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
-  body { font-family: 'Cinzel', Georgia, serif; color: var(--ink); overflow: hidden;
+  body { font-family: 'Oswald', 'Arial Narrow', sans-serif; color: var(--ink); overflow: hidden;
          background: var(--bg1); user-select: none; -webkit-user-select: none; }
   .screen { position: fixed; inset: 0; display: none; flex-direction: column; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
   .screen.on { display: flex; }
@@ -141,9 +141,9 @@
   .teampick { display: grid; gap: 10px; width: 100%; max-width: 340px; margin: 18px auto 0; }
   .teampick .tp { padding: 14px; border-radius: 14px; border: 3px solid var(--tc); background: transparent; color: var(--ink); font: inherit; font-size: 20px; font-weight: 900; }
   .teampick .tp.on { background: var(--tc); }
-  @font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 400 900; font-display: swap; src: url(/cinzel.woff2) format('woff2'); }
-  h1, #psplash div { font-family: 'Cinzel', Georgia, serif; letter-spacing: 1px; }
-  .qtext { font-family: 'Cinzel', Georgia, serif; font-weight: 700; }
+  @font-face { font-family: 'Oswald'; font-style: normal; font-weight: 200 700; font-display: swap; src: url(/oswald.woff2) format('woff2'); }
+  h1, #psplash div { font-family: 'Oswald', 'Arial Narrow', sans-serif; letter-spacing: 1px; }
+  .qtext { font-family: 'Oswald', 'Arial Narrow', sans-serif; font-weight: 700; }
   button, input, select { font-family: inherit; }
 </style>
 </head>
@@ -195,7 +195,7 @@
 <section id="bet" class="screen">
   <div class="topbar"><span class="me"><span class="av"></span><span class="nm"></span></span><span class="score"></span></div>
   <div class="center" style="display:flex;flex-direction:column;margin:14px 0 18px">
-    <div class="big">💰 Alles of niets!</div>
+    <div class="big">💰 Inzetvraag!</div>
     <div class="sub">Hoeveel zet je in op de laatste vraag? Goed = erbij, fout = eraf.</div>
   </div>
   <div class="tbar"><i id="betBar"></i></div>
