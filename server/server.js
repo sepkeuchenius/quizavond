@@ -22,7 +22,7 @@ const MAX_ROOMS = +process.env.MAX_ROOMS || 100;
 const ROOM_TTL_MS = 15 * 60 * 1000; // keep a room this long after its TV disconnects
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O: easy to read off a TV
 const OTDB_FILES = new Set(['api.php', 'api_token.php', 'api_category.php', 'api_count.php']);
-const MIME = { '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8' };
+const MIME = { '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' };
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
