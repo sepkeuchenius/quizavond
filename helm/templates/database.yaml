@@ -18,10 +18,4 @@ spec:
   storage:
     size: {{ .Values.database.size }}
     storageClass: {{ .Values.database.storageClass }}
-  resources:
-    requests:
-      cpu: 20m
-      memory: 128Mi
-    limits:
-      memory: 512Mi
 {{- end }}
